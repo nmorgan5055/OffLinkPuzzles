@@ -11,3 +11,9 @@ A single-page puzzle box that makes a fresh puzzle whenever you want one, in fiv
 Every grid and path puzzle is checked for a unique solution when it is made. Each kind has easy, medium and hard levels, a timer, check, hint and reveal, and best times saved in the browser.
 
 It is one static `index.html` with no build step, so GitHub Pages can serve it from the repository root.
+
+## On a phone
+
+Open the page in Safari, tap Share, then Add to Home Screen. It opens full screen with its own icon and works without a signal after the first visit. Saved times and solved counts stay on the device.
+
+When you change any file, bump `VERSION` in `sw.js` so phones pick up the new copy.
