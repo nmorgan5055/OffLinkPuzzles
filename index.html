@@ -24,7 +24,8 @@
 --cell:light-dark(#fbf6ec,#263031);--given:light-dark(#efe5d2,#334042)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0}
+html,body{margin:0;touch-action:manipulation}
+a,button,input,label,summary,select,textarea{touch-action:manipulation}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 "Nunito Sans",system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;touch-action:manipulation}
 .top{background:var(--band);color:var(--bandink);padding:calc(18px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
@@ -790,6 +791,11 @@ function start(data){
   window.claude?.hot?.snapshot?.(plain);
 }
 if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data??{});
+/* no double-tap zoom: touch-action covers most of it, this catches the rest on iOS */
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
+{let lastEnd=0;document.addEventListener('touchend',e=>{const t=e.target,now=Date.now();
+  if(now-lastEnd<350&&!(t.closest&&t.closest('button,a,input,textarea,select,label,summary,#grid')))e.preventDefault();
+  lastEnd=now},{passive:false})}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
