@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Puzzle box</title>
+<meta name="claude:search" content="A puzzle page that makes a fresh logic or word puzzle whenever you want one, in five kinds: a crown placement grid, a sun and moon grid, a numbered path trace, a word ladder and a guess-the-category game. Each has easy, medium and hard levels, a timer, hints and best times. Similar to daily brain teasers like Queens, Tango, Zip and Pinpoint, but unlimited.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff3dc,#13191a);--ink:light-dark(#1d1a2b,#f3efe6);--soft:light-dark(#6b6478,#a9b3b3);
+--band:light-dark(#0d6b6b,#0a3f40);--bandink:#fffaf0;--card:light-dark(#ffffff,#1d2526);--line:light-dark(#e7dcc6,#2e3a3b);
+--acc:#f2542d;--acc2:light-dark(#d9411c,#ff7a57);--sun:#ffb81c;--moon:light-dark(#3b4a9e,#9fb0ff);--ok:light-dark(#0d7a52,#4fd39a);--bad:light-dark(#d32f2f,#ff6b6b);
+--cell:light-dark(#fbf6ec,#263031);--given:light-dark(#efe5d2,#334042)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Nunito Sans",system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;touch-action:manipulation}
+.top{background:var(--band);color:var(--bandink);padding:calc(18px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:760px;margin:0 auto}
+.top h1{font:600 clamp(32px,7vw,46px)/1.05 Fredoka,system-ui,sans-serif;margin:0 0 4px}
+.top p{margin:0 0 14px;opacity:.85}
+nav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:0}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:none;display:flex;align-items:center;gap:8px;border:0;background:transparent;color:var(--bandink);padding:10px 14px 12px;border-radius:14px 14px 0 0;min-height:48px;cursor:pointer;font-weight:700;opacity:.8}
+nav button svg{width:22px;height:22px;flex:none}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
+main{padding:16px max(16px,env(safe-area-inset-left,0px)) calc(32px + env(safe-area-inset-bottom,0px))}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:14px}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{border:0;background:transparent;padding:8px 14px;border-radius:999px;min-height:40px;font-weight:700;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.clock{margin-left:auto;text-align:right;line-height:1.2}
+.clock b{font:600 28px/1 Fredoka,system-ui,sans-serif;font-variant-numeric:tabular-nums;display:block}
+.clock small{color:var(--soft);font-size:13px}
+#stage{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(12px,3vw,22px);box-shadow:0 10px 30px -18px rgba(0,0,0,.35)}
+#msg{min-height:26px;margin:12px 2px 0;font-weight:700;text-align:center}
+#msg.win{color:var(--ok)}#msg.err{color:var(--bad)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;justify-content:center}
+.ctl button{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 16px;min-height:44px;font-weight:700;cursor:pointer}
+.ctl button.main{background:var(--acc);border-color:var(--acc);color:#fff}
+.ctl button[hidden]{display:none}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.how{margin-top:18px;color:var(--soft)}
+.how summary{cursor:pointer;font-weight:700;color:var(--ink);min-height:44px;display:flex;align-items:center}
+.how p{margin:.3em 0 .8em;max-width:62ch}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.stats span{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14px}
+/* boards */
+.board{position:relative;width:min(100%,520px);margin:0 auto;aspect-ratio:1;display:grid;user-select:none;-webkit-user-select:none;touch-action:none;border-radius:12px;overflow:hidden;border:3px solid var(--ink)}
+.cell{position:relative;display:grid;place-items:center;background:var(--cell);border:.5px solid color-mix(in srgb,var(--ink) 18%,transparent);cursor:pointer}
+.cell svg{width:62%;height:62%;pointer-events:none}
+.cr .cell{color:#1d1a2b}
+.cr .cell.x::after{content:"";width:22%;height:22%;background:linear-gradient(45deg,transparent 42%,currentColor 42% 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,currentColor 42% 58%,transparent 58%);opacity:.55}
+.cr .cell.bad svg{color:var(--bad)}
+.cr .cell.bad{box-shadow:inset 0 0 0 3px var(--bad)}
+.cr .cell.wrong{box-shadow:inset 0 0 0 3px var(--bad)}
+.tg .cell.given{background:var(--given);cursor:default}
+.tg .cell.bad{background:color-mix(in srgb,var(--bad) 22%,var(--cell))}
+.tg .cell.wrong{box-shadow:inset 0 0 0 3px var(--bad)}
+.mark{position:absolute;width:clamp(18px,5vw,24px);height:clamp(18px,5vw,24px);transform:translate(-50%,-50%);display:grid;place-items:center;background:var(--card);color:var(--ink);border:1.5px solid var(--ink);border-radius:50%;font:700 14px/1 "Nunito Sans",sans-serif;pointer-events:none;z-index:2}
+.mark.bad{background:var(--bad);color:#fff;border-color:var(--bad)}
+.zp .cell{cursor:crosshair}
+.zp .cell.on{background:color-mix(in srgb,var(--acc) 16%,var(--cell))}
+.zp svg.line{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.zp .num{position:relative;z-index:2;width:62%;height:62%;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:600 clamp(15px,4.5vw,24px)/1 Fredoka,sans-serif}
+.zp .cell.wrong .num{background:var(--bad);color:#fff}
+/* ladder */
+.ld{width:min(100%,440px);margin:0 auto;display:grid;gap:8px}
+.rung{display:flex;justify-content:center;gap:6px}
+.rung span{width:clamp(40px,11vw,54px);height:clamp(40px,11vw,54px);display:grid;place-items:center;border-radius:10px;background:var(--cell);border:2px solid var(--line);font:600 clamp(20px,6vw,28px)/1 Fredoka,sans-serif;text-transform:uppercase}
+.rung.end span{background:var(--band);color:var(--bandink);border-color:var(--band)}
+.rung.start span{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.rung span.ch{border-color:var(--acc);color:var(--acc2)}
+.rung.gap{color:var(--soft);font-size:14px;justify-content:center}
+.entry{display:flex;gap:8px;justify-content:center}
+.entry input,.pp input{font:600 20px/1 "Nunito Sans",sans-serif;padding:10px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);min-height:48px;width:min(100%,240px);text-transform:lowercase;letter-spacing:.08em}
+.entry button,.pp form button{border:0;background:var(--ink);color:var(--bg);border-radius:12px;padding:0 18px;min-height:48px;font-weight:800;cursor:pointer}
+.ldinfo{text-align:center;color:var(--soft);font-size:14px}
+/* pinpoint */
+.pp{width:min(100%,460px);margin:0 auto;display:grid;gap:8px}
+.clue{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:14px;background:var(--cell);border:2px solid var(--line);font:600 22px/1.2 Fredoka,sans-serif;min-height:56px}
+.clue i{font:800 13px/1 "Nunito Sans",sans-serif;font-style:normal;color:var(--soft);width:16px}
+.clue.hide{color:var(--soft);border-style:dashed;font-size:18px}
+.answer{text-align:center;padding:14px;border-radius:14px;background:var(--band);color:var(--bandink);font:600 24px/1.2 Fredoka,sans-serif}
+.pp form{display:flex;gap:8px}
+.pp form input{flex:1;width:auto;letter-spacing:0;text-transform:none}
+.guesses{display:flex;flex-wrap:wrap;gap:6px}
+.guesses span{background:color-mix(in srgb,var(--bad) 14%,var(--card));border-radius:999px;padding:4px 12px;font-size:14px;text-decoration:line-through}
+.linkbtn{border:0;background:none;color:var(--acc2);font-weight:700;padding:8px 4px;cursor:pointer;min-height:40px}
+@media (prefers-reduced-motion:no-preference){.win-pop{animation:pop .5s ease}@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.03)}100%{transform:scale(1)}}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<h1>Puzzle box</h1>
+<p>A fresh puzzle whenever you want one, in five kinds.</p>
+<nav id="tabs" role="tablist" aria-label="Puzzle kinds"></nav>
+</div></header>
+<main><div class="wrap">
+<div class="bar">
+<div class="seg" id="levels" role="group" aria-label="Difficulty"><button id="lv-easy" data-l="easy">Easy</button><button id="lv-medium" data-l="medium">Medium</button><button id="lv-hard" data-l="hard">Hard</button></div>
+<div class="clock"><b id="time">0:00</b><small id="best">No best time yet</small></div>
+</div>
+<section id="stage"><div id="board"></div><div id="msg" role="status" aria-live="polite"></div>
+<div class="ctl">
+<button id="b-undo">Undo</button><button id="b-clear">Clear</button><button id="b-check">Check</button><button id="b-hint">Hint</button><button id="b-reveal">Reveal</button><button id="b-new" class="main">New puzzle</button>
+</div></section>
+<details class="how" id="how"><summary>How to play</summary><div id="rules"></div></details>
+<div class="stats" id="stats"></div>
+</div></main>
+<script>
+{
+/* ===== Generators (pure, testable) ===== */
+function rngFrom(seed){let a=seed>>>0;return function(){a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}}
+function shuffle(a,r){for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function ri(r,n){return Math.floor(r()*n)}
+
+/* ---------- Crown grid ---------- */
+function crownSolve(n,reg,limit){
+  const sols=[],cur=[];
+  function rec(row,cols,regs){
+    if(sols.length>=limit)return;
+    if(row===n){sols.push(cur.slice());return}
+    for(let c=0;c<n;c++){
+      if(cols&(1<<c))continue;
+      const g=reg[row*n+c];if(regs&(1<<g))continue;
+      if(row>0&&Math.abs(cur[row-1]-c)<2)continue;
+      cur[row]=c;rec(row+1,cols|(1<<c),regs|(1<<g));
+    }
+  }
+  rec(0,0,0);return sols;
+}
+function crownQueens(n,r){
+  const p=[];
+  function rec(row,used){
+    if(row===n)return true;
+    const cs=shuffle([...Array(n).keys()],r);
+    for(const c of cs){if(used&(1<<c))continue;if(row&&Math.abs(p[row-1]-c)<2)continue;p[row]=c;if(rec(row+1,used|(1<<c)))return true}
+    return false;
+  }
+  rec(0,0);return p;
+}
+function nbrs(n,i){const r=Math.floor(i/n),c=i%n,o=[];if(r)o.push(i-n);if(r<n-1)o.push(i+n);if(c)o.push(i-1);if(c<n-1)o.push(i+1);return o}
+function crownGrow(n,q,r){
+  const reg=new Array(n*n).fill(-1);const fr=[];
+  for(let i=0;i<n;i++){reg[i*n+q[i]]=i;fr.push(i*n+q[i])}
+  let left=n*n-n;
+  while(left>0){
+    const k=ri(r,fr.length),cell=fr[k];
+    const free=nbrs(n,cell).filter(x=>reg[x]<0);
+    if(!free.length){fr.splice(k,1);continue}
+    const x=free[ri(r,free.length)];reg[x]=reg[cell];fr.push(x);left--;
+  }
+  return reg;
+}
+function regionConnectedWithout(n,reg,cell){
+  const g=reg[cell];const cells=[];for(let i=0;i<n*n;i++)if(reg[i]===g&&i!==cell)cells.push(i);
+  if(!cells.length)return false;
+  const seen=new Set([cells[0]]),st=[cells[0]];
+  while(st.length){const x=st.pop();for(const y of nbrs(n,x))if(y!==cell&&reg[y]===g&&!seen.has(y)){seen.add(y);st.push(y)}}
+  return seen.size===cells.length;
+}
+function genCrown(n,r){
+  for(let attempt=0;attempt<60;attempt++){
+    const q=crownQueens(n,r);const reg=crownGrow(n,q,r);
+    const qset=new Set(q.map((c,i)=>i*n+c));
+    for(let it=0;it<400;it++){
+      const sols=crownSolve(n,reg,2);
+      if(sols.length===1)return{n,reg,sol:q};
+      const alt=sols.find(s=>s.some((c,i)=>c!==q[i]));
+      // cells where alt has a crown but truth does not
+      const cand=shuffle(alt.map((c,i)=>i*n+c).filter(x=>!qset.has(x)),r);
+      let moved=false;
+      for(const x of cand){
+        const opts=shuffle(nbrs(n,x).filter(y=>reg[y]!==reg[x]),r);
+        if(!opts.length||!regionConnectedWithout(n,reg,x))continue;
+        reg[x]=reg[opts[0]];moved=true;break;
+      }
+      if(!moved){ // random boundary jiggle
+        for(let t=0;t<50&&!moved;t++){const x=ri(r,n*n);if(qset.has(x))continue;const opts=nbrs(n,x).filter(y=>reg[y]!==reg[x]);if(opts.length&&regionConnectedWithout(n,reg,x)){reg[x]=reg[opts[ri(r,opts.length)]];moved=true}}
+        if(!moved)break;
+      }
+    }
+  }
+  return null;
+}
+
+/* ---------- Sun and moon ---------- */
+// cell values: 0 sun, 1 moon. clues: givens {i:v}, edges [[a,b,'='|'x']]
+function tangoSolve(n,giv,edges,limit){
+  const N=n*n,g=new Array(N).fill(-1),sols=[],h=n/2;
+  const eq=[];for(let i=0;i<N;i++)eq.push([]);
+  for(const [a,b,t] of edges){eq[a].push([b,t]);eq[b].push([a,t])}
+  for(const k in giv)g[k]=giv[k];
+  const rc=[],cc=[];for(let i=0;i<n;i++){rc.push([0,0]);cc.push([0,0])}
+  for(let i=0;i<N;i++)if(g[i]>=0){rc[Math.floor(i/n)][g[i]]++;cc[i%n][g[i]]++}
+  if(rc.some(x=>x[0]>h||x[1]>h)||cc.some(x=>x[0]>h||x[1]>h))return sols;
+  function ok(i,v){
+    const r=Math.floor(i/n),c=i%n;
+    if(rc[r][v]>=h||cc[c][v]>=h)return false;
+    const at=(rr,c2)=>(rr<0||rr>=n||c2<0||c2>=n)?-2:g[rr*n+c2];
+    // three in a row checks (with the given cells already placed)
+    const L=(dr,dc)=>at(r+dr,c+dc);
+    if(L(0,-1)===v&&L(0,-2)===v)return false;
+    if(L(0,1)===v&&L(0,2)===v)return false;
+    if(L(0,-1)===v&&L(0,1)===v)return false;
+    if(L(-1,0)===v&&L(-2,0)===v)return false;
+    if(L(1,0)===v&&L(2,0)===v)return false;
+    if(L(-1,0)===v&&L(1,0)===v)return false;
+    for(const [b,t] of eq[i]){if(g[b]<0)continue;if(t==='='&&g[b]!==v)return false;if(t==='x'&&g[b]===v)return false}
+    return true;
+  }
+  // verify givens consistent
+  for(let i=0;i<N;i++)if(g[i]>=0){const v=g[i];g[i]=-1;rc[Math.floor(i/n)][v]--;cc[i%n][v]--;const k=ok(i,v);g[i]=v;rc[Math.floor(i/n)][v]++;cc[i%n][v]++;if(!k)return sols}
+  const order=[];for(let i=0;i<N;i++)if(g[i]<0)order.push(i);
+  function rec(k){
+    if(sols.length>=limit)return;
+    if(k===order.length){sols.push(g.slice());return}
+    const i=order[k],r=Math.floor(i/n),c=i%n;
+    for(let v=0;v<2;v++){if(!ok(i,v))continue;g[i]=v;rc[r][v]++;cc[c][v]++;rec(k+1);g[i]=-1;rc[r][v]--;cc[c][v]--}
+  }
+  rec(0);return sols;
+}
+function tangoFull(n,r){
+  for(;;){
+    const order=[...Array(n*n).keys()];const giv={};
+    // random fill by solving with a random seed row
+    const first=shuffle([...Array(n).keys()],r);const row={};first.forEach((c,k)=>row[c]=k<n/2?0:1);
+    let okRow=true;for(let c=2;c<n;c++)if(row[c]===row[c-1]&&row[c]===row[c-2])okRow=false;
+    if(!okRow)continue;
+    for(let c=0;c<n;c++)giv[c]=row[c];
+    // randomize further by trying random cells
+    const sols=tangoSolveRandom(n,giv,r);
+    if(sols)return sols;
+  }
+}
+function tangoSolveRandom(n,giv,r){
+  // DFS with random value order
+  const N=n*n,g=new Array(N).fill(-1),h=n/2;for(const k in giv)g[k]=giv[k];
+  const rc=[],cc=[];for(let i=0;i<n;i++){rc.push([0,0]);cc.push([0,0])}
+  for(let i=0;i<N;i++)if(g[i]>=0){rc[Math.floor(i/n)][g[i]]++;cc[i%n][g[i]]++}
+  const at=(rr,c2)=>(rr<0||rr>=n||c2<0||c2>=n)?-2:g[rr*n+c2];
+  function ok(i,v){const rr=Math.floor(i/n),c=i%n;if(rc[rr][v]>=h||cc[c][v]>=h)return false;
+    if(at(rr,c-1)===v&&at(rr,c-2)===v)return false;if(at(rr-1,c)===v&&at(rr-2,c)===v)return false;return true}
+  let steps=0;
+  function rec(i){if(++steps>200000)return false;if(i===N)return true;if(g[i]>=0)return rec(i+1);
+    const vs=r()<.5?[0,1]:[1,0];const rr=Math.floor(i/n),c=i%n;
+    for(const v of vs){if(!ok(i,v))continue;g[i]=v;rc[rr][v]++;cc[c][v]++;if(rec(i+1))return true;g[i]=-1;rc[rr][v]--;cc[c][v]--}
+    return false}
+  return rec(0)?g:null;
+}
+function genTango(n,level,r){
+  const sol=tangoFull(n,r);const N=n*n;
+  // candidate clues
+  let giv={};for(let i=0;i<N;i++)giv[i]=sol[i];
+  const allEdges=[];
+  for(let i=0;i<N;i++){const rr=Math.floor(i/n),c=i%n;if(c<n-1)allEdges.push([i,i+1]);if(rr<n-1)allEdges.push([i,i+n])}
+  shuffle(allEdges,r);
+  let edges=allEdges.slice(0,Math.round(n*1.6)).map(([a,b])=>[a,b,sol[a]===sol[b]?'=':'x']);
+  // removal pass
+  const items=shuffle([...Object.keys(giv).map(k=>['g',+k]),...edges.map((e,k)=>['e',e])],r);
+  const keepExtra={easy:6,medium:1,hard:0}[level];
+  const minGiv={easy:4,medium:2,hard:1}[level];
+  for(const it of items){
+    if(it[0]==='g'){
+      if(Object.keys(giv).length<=minGiv)continue;
+      const v=giv[it[1]];delete giv[it[1]];
+      if(tangoSolve(n,giv,edges,2).length!==1)giv[it[1]]=v;
+    }else{
+      const k=edges.indexOf(it[1]);if(k<0)continue;edges.splice(k,1);
+      if(tangoSolve(n,giv,edges,2).length!==1)edges.push(it[1]);
+    }
+  }
+  // easy: add back some helpful givens
+  if(keepExtra){const missing=shuffle([...Array(N).keys()].filter(i=>!(i in giv)),r);for(let k=0;k<keepExtra&&k<missing.length;k++)giv[missing[k]]=sol[missing[k]]}
+  return{n,giv,edges,sol};
+}
+
+/* ---------- Path trace ---------- */
+function hamPath(n,r){
+  // serpentine start, then backbite moves
+  let p=[];for(let rr=0;rr<n;rr++)for(let c=0;c<n;c++)p.push(rr*n+(rr%2?n-1-c:c));
+  const iters=n*n*60;
+  for(let t=0;t<iters;t++){
+    if(r()<.5)p.reverse();
+    const end=p[p.length-1],prev=p[p.length-2];
+    const ns=nbrs(n,end).filter(x=>x!==prev);
+    const x=ns[ri(r,ns.length)];
+    const idx=p.indexOf(x);
+    // reverse segment after idx
+    const seg=p.slice(idx+1).reverse();p=p.slice(0,idx+1).concat(seg);
+  }
+  if(r()<.5)p.reverse();
+  return p;
+}
+function zipSolve(n,nums,limit,maxNodes){
+  // nums: map cell->number (1..K). returns count up to limit, or -1 if exceeded
+  const N=n*n;const K=Math.max(...Object.values(nums));
+  const numAt=new Array(N).fill(0);for(const k in nums)numAt[k]=nums[k];
+  let start=-1,end=-1;for(let i=0;i<N;i++){if(numAt[i]===1)start=i;if(numAt[i]===K)end=i}
+  const NB=[];for(let i=0;i<N;i++)NB.push(nbrs(n,i));
+  const vis=new Uint8Array(N);let count=0,nodes=0,aborted=false;
+  const stack=new Int32Array(N);
+  function prune(head,used){
+    // degree check
+    for(let i=0;i<N;i++){if(vis[i])continue;let d=0;for(const y of NB[i])if(!vis[y]||y===head)d++;
+      if(i===end){if(d<1)return true}else if(d<2)return true}
+    // connectivity
+    let sp=0,cnt=0;const seen=new Uint8Array(N);
+    for(const y of NB[head])if(!vis[y]&&!seen[y]){seen[y]=1;stack[sp++]=y}
+    while(sp){const x=stack[--sp];cnt++;for(const y of NB[x])if(!vis[y]&&!seen[y]){seen[y]=1;stack[sp++]=y}}
+    return cnt!==N-used;
+  }
+  function rec(head,used,next){
+    if(aborted||count>=limit)return;
+    if(++nodes>maxNodes){aborted=true;return}
+    if(used===N){if(head===end)count++;return}
+    if(prune(head,used))return;
+    for(const y of NB[head]){
+      if(vis[y])continue;const a=numAt[y];
+      if(a&&a!==next)continue;
+      if(y===end&&used!==N-1)continue;
+      vis[y]=1;rec(y,used+1,a?next+1:next);vis[y]=0;
+    }
+  }
+  vis[start]=1;rec(start,1,2);
+  return aborted?-1:count;
+}
+function genZip(n,level,r){
+  for(let attempt=0;attempt<40;attempt++){
+    const p=hamPath(n,r);const N=n*n;
+    // start with numbers every 'step' cells
+    const step={easy:3,medium:4,hard:4}[level];
+    let idxs=[0];for(let k=step;k<N-1;k+=step)idxs.push(k);idxs.push(N-1);
+    const mk=ix=>{const m={};ix.forEach((k,j)=>m[p[k]]=j+1);return m};
+    const lim=150000;
+    let c=zipSolve(n,mk(idxs),2,lim);
+    let tries=0;
+    while(c!==1&&tries<20){ // add a random intermediate index
+      const cand=[];for(let k=1;k<N-1;k++)if(!idxs.includes(k))cand.push(k);
+      if(!cand.length)break;idxs.push(cand[ri(r,cand.length)]);idxs.sort((a,b)=>a-b);
+      c=zipSolve(n,mk(idxs),2,lim);tries++;
+    }
+    if(c!==1)continue;
+    // removal pass
+    const minKeep={easy:Math.ceil(N/4),medium:0,hard:0}[level];
+    const order=shuffle(idxs.slice(1,-1),r);
+    for(const k of order){
+      if(idxs.length<=minKeep)break;
+      const t=idxs.filter(x=>x!==k);
+      if(zipSolve(n,mk(t),2,lim)===1)idxs=t;
+    }
+    if(level==='hard'&&idxs.length>Math.max(6,N/5))continue;
+    return{n,path:p,nums:mk(idxs)};
+  }
+  return null;
+}
+
+/* ---------- Word ladder ---------- */
+function buildGraph(words){
+  const b=new Map();
+  for(const w of words)for(let i=0;i<w.length;i++){const k=w.slice(0,i)+'_'+w.slice(i+1);if(!b.has(k))b.set(k,[]);b.get(k).push(w)}
+  const g=new Map();for(const w of words){const s=new Set();for(let i=0;i<w.length;i++)for(const x of b.get(w.slice(0,i)+'_'+w.slice(i+1)))if(x!==w)s.add(x);g.set(w,[...s])}
+  return g;
+}
+function bfs(g,src){const d=new Map([[src,0]]),par=new Map(),q=[src];for(let h=0;h<q.length;h++){const w=q[h];for(const x of g.get(w)||[])if(!d.has(x)){d.set(x,d.get(w)+1);par.set(x,w);q.push(x)}}return{d,par}}
+function pathTo(par,src,dst){const p=[dst];while(p[0]!==src)p.unshift(par.get(p[0]));return p}
+function genLadder(W,level,r){
+  const L={easy:3,medium:4,hard:5}[level];
+  const [lo,hi]={easy:[3,4],medium:[4,5],hard:[5,7]}[level];
+  const common=W[L].c,all=W[L].c.concat(W[L].v);
+  const gc=W._g?.[L+'c']||buildGraph(common),ga=W._g?.[L+'a']||buildGraph(all);
+  W._g=W._g||{};W._g[L+'c']=gc;W._g[L+'a']=ga;
+  const top=common.slice(0,Math.min(common.length,{3:200,4:700,5:800}[L]));
+  for(let t=0;t<300;t++){
+    const s=top[ri(r,top.length)];
+    const {d,par}=bfs(gc,s);
+    const ends=top.filter(w=>{const x=d.get(w);return x>=lo&&x<=hi});
+    if(!ends.length)continue;
+    const e=ends[ri(r,ends.length)];
+    const da=bfs(ga,s).d.get(e);
+    if(da!==d.get(e))continue;
+    return{len:L,start:s,end:e,best:d.get(e),sol:pathTo(par,s,e)};
+  }
+  return null;
+}
+
+if(typeof module!=='undefined')module.exports={rngFrom,genCrown,crownSolve,genTango,tangoSolve,genZip,zipSolve,genLadder,buildGraph,bfs};
+
+const CATS=[
+// d: 1 easy, 2 medium, 3 hard. k: list of accepted answers, each a list of words that must all appear
+{d:1,a:"Planets",k:[["planet"]],c:["Mercury","Venus","Mars","Saturn","Jupiter"]},
+{d:1,a:"Card games",k:[["card"]],c:["Spit","Snap","Hearts","Poker","Solitaire"]},
+{d:1,a:"Chess pieces",k:[["chess"]],c:["Bishop","Queen","Knight","Rook","Pawn"]},
+{d:1,a:"Shades of blue",k:[["blue"]],c:["Navy","Royal","Sky","Cobalt","Azure"]},
+{d:1,a:"Trees",k:[["tree"]],c:["Plane","Ash","Palm","Maple","Oak"]},
+{d:1,a:"Coffee drinks",k:[["coffee"],["espresso"]],c:["Mocha","Flat white","Americano","Cappuccino","Latte"]},
+{d:1,a:"Dog breeds",k:[["dog"],["breed"]],c:["Boxer","Pointer","Husky","Poodle","Labrador"]},
+{d:1,a:"Pasta shapes",k:[["pasta"],["noodle"]],c:["Shells","Bow ties","Rigatoni","Penne","Spaghetti"]},
+{d:1,a:"Musical instruments",k:[["instrument"]],c:["Horn","Bass","Harp","Oboe","Violin"]},
+{d:1,a:"Board games",k:[["board","game"],["boardgame"]],c:["Risk","Sorry","Clue","Monopoly","Scrabble"]},
+{d:1,a:"Keyboard keys",k:[["key"],["keyboard"]],c:["Home","End","Insert","Escape","Backspace"]},
+{d:1,a:"Units of length",k:[["length"],["distance"]],c:["Chain","Foot","Yard","Mile","Kilometer"]},
+{d:1,a:"Weather",k:[["weather"],["forecast"]],c:["Front","Storm","Hail","Drizzle","Thunder"]},
+{d:1,a:"Sea creatures",k:[["sea"],["ocean"],["marine"]],c:["Seal","Ray","Squid","Whale","Dolphin"]},
+{d:1,a:"Kitchen utensils",k:[["kitchen"],["utensil"],["cooking"]],c:["Whisk","Ladle","Tongs","Spatula","Peeler"]},
+{d:1,a:"Gemstones",k:[["gem"],["jewel"],["gemstone"],["precious"]],c:["Jade","Opal","Ruby","Emerald","Diamond"]},
+{d:1,a:"Breakfast foods",k:[["breakfast"]],c:["Toast","Waffle","Pancake","Bacon","Cereal"]},
+{d:1,a:"Bones",k:[["bone"],["skeleton"]],c:["Radius","Tibia","Femur","Rib","Skull"]},
+{d:1,a:"US state capitals",k:[["capital"]],c:["Phoenix","Austin","Denver","Boston","Atlanta"]},
+{d:1,a:"Greek letters",k:[["greek"]],c:["Delta","Sigma","Pi","Omega","Alpha"]},
+{d:1,a:"Shapes",k:[["shape"]],c:["Diamond","Heart","Square","Triangle","Circle"]},
+{d:1,a:"Programming languages",k:[["programming"],["coding"],["code"],["computer","language"]],c:["Ruby","Swift","Python","Java","JavaScript"]},
+{d:1,a:"Breads",k:[["bread"]],c:["Rye","Naan","Pita","Sourdough","Baguette"]},
+{d:1,a:"Cheeses",k:[["cheese"]],c:["Blue","Swiss","Brie","Cheddar","Mozzarella"]},
+{d:1,a:"Herbs",k:[["herb"]],c:["Sage","Thyme","Basil","Mint","Parsley"]},
+{d:1,a:"Dances",k:[["dance"]],c:["Twist","Swing","Salsa","Tango","Waltz"]},
+{d:1,a:"Birds",k:[["bird"]],c:["Swallow","Crane","Robin","Eagle","Penguin"]},
+// medium
+{d:2,a:"Fruits that are also colors",k:[["fruit","color"],["fruit","colour"]],c:["Peach","Lime","Plum","Orange","Cherry"]},
+{d:2,a:"Sports played with a net",k:[["net"]],c:["Hockey","Soccer","Basketball","Badminton","Volleyball"]},
+{d:2,a:"Phases of the moon",k:[["moon"],["lunar"],["phase"]],c:["Gibbous","Crescent","Waxing","Full","New"]},
+{d:2,a:"Tastes",k:[["taste"],["flavor"],["flavour"]],c:["Umami","Bitter","Sour","Salty","Sweet"]},
+{d:2,a:"Constellations",k:[["constellation"],["star"]],c:["Lyra","Draco","Orion","Leo","Big Dipper"]},
+{d:2,a:"Clouds",k:[["cloud"]],c:["Cirrus","Stratus","Nimbus","Cumulus","Thunderhead"]},
+{d:2,a:"Data structures",k:[["data","structure"]],c:["Heap","Trie","Queue","Stack","Linked list"]},
+{d:2,a:"Sorting algorithms",k:[["sort"],["sorting"]],c:["Bubble","Merge","Heap","Quick","Insertion"]},
+{d:2,a:"Poker hands",k:[["poker"],["hand"]],c:["Flush","Straight","Full house","Pair","Royal flush"]},
+{d:2,a:"Yoga poses",k:[["yoga"],["pose"]],c:["Cobra","Tree","Warrior","Child","Downward dog"]},
+{d:2,a:"Knots",k:[["knot"]],c:["Bowline","Hitch","Granny","Reef","Square"]},
+{d:2,a:"Shades of red",k:[["red"]],c:["Ruby","Brick","Cherry","Crimson","Scarlet"]},
+{d:2,a:"Shades of green",k:[["green"]],c:["Hunter","Kelly","Sage","Olive","Emerald"]},
+{d:2,a:"Currencies",k:[["currency"],["currencies"],["money"]],c:["Rand","Won","Yen","Euro","Dollar"]},
+{d:2,a:"Martial arts",k:[["martial"],["fighting"]],c:["Capoeira","Judo","Taekwondo","Karate","Kung fu"]},
+{d:2,a:"Car parts",k:[["car"],["auto"],["vehicle"]],c:["Boot","Hood","Bumper","Muffler","Steering wheel"]},
+{d:2,a:"Mythical creatures",k:[["myth"],["mythical"],["mythological"],["legendary"],["fantasy"]],c:["Hydra","Phoenix","Griffin","Centaur","Unicorn"]},
+{d:2,a:"Tennis terms",k:[["tennis"]],c:["Love","Let","Deuce","Ace","Serve"]},
+{d:2,a:"Golf terms",k:[["golf"]],c:["Eagle","Bogey","Birdie","Par","Hole in one"]},
+{d:2,a:"Computer parts",k:[["computer"],["pc"],["hardware"]],c:["Ram","Mouse","Monitor","Motherboard","CPU"]},
+{d:2,a:"Insects",k:[["insect"],["bug"]],c:["Cricket","Mantis","Beetle","Ant","Bee"]},
+{d:2,a:"Famous detectives",k:[["detective"],["sleuth"]],c:["Monk","Columbo","Marple","Poirot","Sherlock"]},
+{d:2,a:"Things that come in pairs",k:[["pair"]],c:["Scissors","Pants","Glasses","Shoes","Socks"]},
+{d:2,a:"Things with shells",k:[["shell"]],c:["Taco","Bullet","Egg","Turtle","Snail"]},
+{d:2,a:"Things with teeth",k:[["teeth"],["tooth"]],c:["Zipper","Comb","Gear","Saw","Shark"]},
+{d:2,a:"Things with rings",k:[["ring"]],c:["Boxing","Tree","Phone","Saturn","Wedding"]},
+{d:2,a:"Words before \"ball\"",k:[["ball"]],c:["Eye","Meat","Snow","Base","Basket"]},
+{d:2,a:"Words before \"cake\"",k:[["cake"]],c:["Pan","Fish","Cup","Cheese","Birthday"]},
+{d:2,a:"Words after \"snow\"",k:[["snow"]],c:["Drift","Board","Ball","Man","Flake"]},
+{d:2,a:"Measures of time",k:[["time"],["period"]],c:["Era","Fortnight","Decade","Minute","Second"]},
+// hard
+{d:3,a:"Things with keys",k:[["key"]],c:["Florida","Map","Piano","Lock","Keyboard"]},
+{d:3,a:"Things with wings",k:[["wing"]],c:["Hospital","Theater","Airplane","Bat","Bird"]},
+{d:3,a:"Things with needles",k:[["needle"]],c:["Compass","Pine","Record player","Haystack","Sewing kit"]},
+{d:3,a:"Things with a bridge",k:[["bridge"]],c:["Card table","Guitar","Nose","Eyeglasses","River"]},
+{d:3,a:"Things with scales",k:[["scale"]],c:["Map","Music","Justice","Dragon","Bathroom"]},
+{d:3,a:"Things with crowns",k:[["crown"]],c:["Tooth","Tree","Head","Queen","King"]},
+{d:3,a:"Things that are drawn",k:[["draw"],["drawn"]],c:["Bath","Curtains","Conclusion","Sword","Picture"]},
+{d:3,a:"Words before \"fly\"",k:[["fly"]],c:["Fire","House","Horse","Dragon","Butter"]},
+{d:3,a:"Words after \"sun\"",k:[["sun"]],c:["Day","Burn","Rise","Glasses","Flower"]},
+{d:3,a:"Words before \"house\"",k:[["house"]],c:["Ware","Light","Green","Dog","Tree"]},
+{d:3,a:"Words after \"fire\"",k:[["fire"]],c:["Wall","Work","Place","Fly","Truck"]},
+{d:3,a:"Words before \"light\"",k:[["light"]],c:["Spot","Head","Flash","Moon","Sun"]},
+{d:3,a:"Things that can be broken",k:[["broken"],["break"],["broke"]],c:["Record","Silence","Ice","Promise","Heart"]},
+{d:3,a:"Things you run",k:[["run"]],c:["Errand","Tab","Business","Marathon","Race"]},
+{d:3,a:"Things with eyes",k:[["eye"]],c:["Needle","Hurricane","Potato","Peacock","Spider"]},
+{d:3,a:"Things that are pitched",k:[["pitch"],["pitched"]],c:["Roof","Tent","Voice","Idea","Baseball"]},
+{d:3,a:"Words hiding an animal",k:[["animal"]],c:["Scowl","Pigment","Ratify","Category","Dogma"]},
+{d:3,a:"Anagrams of each other",k:[["anagram"]],c:["Tinsel","Inlets","Enlist","Silent","Listen"]},
+{d:3,a:"Palindromes",k:[["palindrome"],["backward"],["backwards"],["reverse"]],c:["Civic","Level","Rotor","Kayak","Racecar"]},
+{d:3,a:"Add an S to the front",k:[["s"]],c:["Cold","Hip","Wing","Lice","Mile"]},
+{d:3,a:"Words made of Roman numerals",k:[["roman"],["numeral"]],c:["Civil","Mix","Livid","Mild","Vivid"]},
+{d:3,a:"Things that get tossed",k:[["toss"],["tossed"]],c:["Caber","Bouquet","Salad","Pancake","Coin"]},
+{d:3,a:"Sound like letters",k:[["letter"]],c:["Queue","Ewe","Sea","Bee","Tea"]},
+{d:3,a:"Words hiding a body part",k:[["body"]],c:["Ship","Learn","Shine","Charm","Legend"]},
+{d:3,a:"Things with trunks",k:[["trunk"]],c:["Swimmer","Attic","Car","Tree","Elephant"]},
+{d:3,a:"Things with strings",k:[["string"]],c:["Bean","Puppet","Racket","Violin","Guitar"]},
+{d:3,a:"Things with spines",k:[["spine"],["spiny"]],c:["Book","Cactus","Hedgehog","Porcupine","Back"]},
+{d:3,a:"Things that are brewed",k:[["brew"],["brewed"]],c:["Storm","Trouble","Tea","Coffee","Beer"]},
+{d:3,a:"Things that are cast",k:[["cast"]],c:["Shadow","Vote","Spell","Net","Movie"]},
+{d:3,a:"Words before \"worm\"",k:[["worm"]],c:["Ring","Book","Inch","Silk","Earth"]},
+{d:3,a:"Things that are hatched",k:[["hatch"],["hatched"]],c:["Plot","Scheme","Plan","Chick","Egg"]},
+{d:3,a:"Things with lids",k:[["lid"]],c:["Eye","Toilet","Pot","Jar","Box"]},
+{d:3,a:"Things that go pop",k:[["pop"]],c:["Question","Weasel","Cork","Balloon","Corn"]},
+{d:3,a:"Things you save",k:[["save"]],c:["Face","Goal","Time","Money","Life"]},
+{d:3,a:"Words before \"board\"",k:[["board"]],c:["Card","Chalk","Key","Skate","Surf"]},
+{d:3,a:"Words before \"line\"",k:[["line"]],c:["Punch","Dead","Head","Time","Finish"]}
+];
+if(typeof module!=='undefined')module.exports=CATS;
+
+const WORDS={"3":{"c":["and","you","was","are","not","but","all","his","one","can","out","who","had","her","get","she","new","how","now","its","our","him","see","two","any","way","may","did","day","too","off","why","got","say","man","use","old","own","end","big","put","lot","few","let","set","god","top","yet","bad","men","far","job","try","yes","run","law","war","car","ago","pay","win","air","bit","hit","due","ask","saw","low","age","buy","red","act","fun","art","six","son","cut","won","boy","hot","tax","eat","key","cup","led","dog","oil","add","met","bed","sea","sir","ten","eye","gas","ice","kid","sun","gun","dad","fit","bar","fan","sit","pop","ran","fat","lie","sad","bus","mid","bag","bet","cat","nor","van","map","net","aid","fix","fly","dry","mad","web","arm","bay","tea","ill","sky","mix","ray","era","fox","leg","sub","lay","sat","row","cry","ban","joy","tip","wet","hat","raw","aim","cap","fed","fee","tie","rid","gap","egg","hip","pet","tag","ear","gym","kit","lab","min","odd","mum","bid","hop","pot","pan","pen","cop","log","sin","ate","sum","bat","bow","toy","jet","ton","las","pin","tap","pit","rip","spy","pub","bin","dig","arc","bug","pic","lit","pie","ram","lap","oak","dam","jam","rat","ash","shy","ion","par","cow","pig","rod","zoo","lip","mud","owe","ski","ham","rap","rev","ace","thy","cam","fig","ore","bee","hug","bud","duo","hub","ink","inn","toe","beg","dip","dot","nut","fur","mob","tin","ego","gut","den","pad","tan","pal","gig","jaw","rub","flu","spa","tab","wit","cab","gum","jar","wax","hay","fog","opt","vet","cod","fry","gem","owl","zip","ant","dug","rig","bra","rim","tub","dee","doe","gel","hut","mat"],"v":["aal","aam","aas","aba","abb","aby","ach","ade","ado","ads","ady","aed","aer","aes","aft","aga","aha","aho","ahs","ahu","ail","ais","ait","ake","ako","aks","aku","ala","alb","ale","alf","alk","aln","alo","alp","als","alt","aly","ama","ame","ami","amp","ams","amt","ani","ans","apa","ape","apt","ara","ark","arn","ars","aru","arx","ary","ase","asp","ast","ats","auk","aum","ava","avo","awa","awd","awe","awl","awn","aws","axe","axs","ayu","azo","baa","bac","bae","bah","bal","bam","bap","bas","baw","bel","ber","bes","bey","bib","bis","biz","blo","boa","bod","bog","bom","bon","bop","bor","bos","bot","bub","bun","bur","bys","cad","cag","cas","caw","cay","ced","cee","cel","cep","ces","cha","che","cho","cig","cit","cob","coe","cog","coo","cor","cot","coy","coz","cro","cub","cud","cue","cur","cwm","cyp","dab","dae","dag","dah","dak","dal","dao","dap","dar","das","daw","deb","ded","deg","des","dev","dew","dey","dha","dhu","dib","dim","din","dis","dit","div","dob","dod","dom","dop","dor","dos","dow","dub","dud","dum","dun","dup","dux","dye","ean","eas","ebb","eed","eel","eer","eft","ehs","eke","eld","elf","elk","ell","elm","els","elt","eme","ems","emu","ens","eon","erd","ere","erg","err","ers","ess","eta","eus","ewe","exs","fad","fae","fam","fas","fay","fei","fen","fes","fet","feu","fey","fez","fib","fid","fie","fin","fip","fir","fis","fob","fod","foe","foo","fop","fot","fou","fow","foy","fra","fro","fud","fug","fum","fus","fut","gab","gad","gag","gal","gam","gan","gar","gat","gau","gaw","gaz","ged","gee","geo","ger","ges","gey","gib","gid","gie","gim","gin","gio","gip","git","gnu","goa","gob","gog","goi","gol","gon","goo","gor","gos","goy","gra","grr","gud","gue","gul","gur","gyn","gyp","hag","hah","hak","hao","hap","has","hau","haw","hed","hei","hem","hen","hep","hes","het","hew","hex","hia","hic","hid","hie","hin","hob","hod","hog","hoi","hos","hox","hoy","hud","hue","hum","hup","hyp","iba","ich","icy","ide","ids","ied","ies","ife","ifs","ilk","imi","imp","imu","ins","ios","ire","irk","ism","iso","iss","ist","iva","ivy","iwa","jab","jag","jap","jed","jib","jig","jog","jos","jot","jud","jug","jut","kai","kan","kas","kat","kea","ked","kef","keg","kep","ket","kil","kin","kip","koa","kob","koi","kon","kop","kor","kos","kou","kra","kyl","lac","lag","lai","lak","lam","lan","lar","lat","lax","lea","lei","lek","leu","lev","lew","ley","lid","lim","lin","lis","loa","lob","lod","lof","loo","lop","los","lox","loy","lue","lug","lum","lut","lux","lye","lys","mae","mag","mal","mao","mas","mau","maw","med","mel","mem","mes","mew","mib","mig","mil","mim","mir","mis","mog","moo","mop","mor","mos","mot","mou","mow","moy","mug","mun","mus","mux","mys","naa","nab","nae","nag","nak","nam","nan","nap","nar","nas","nat","naw","nay","nea","neb","ned","nee","nef","nei","nep","nes","nib","nid","nig","nil","nim","nip","nis","nit","nix","noa","nob","nod","nog","nos","noy","nth","nub","nul","nun","nus","nye","oaf","oam","oar","oat","obe","obi","och","ock","oda","ode","ods","oed","oer","oes","ofs","oft","ohm","oho","ohs","oka","oki","oms","ona","ons","ope","ora","orb","orc","orf","ors","ort","ory","ose","oss","ova","ows","oxy","pah","pam","pap","pas","pau","paw","pax","pea","ped","peg","pep","pes","pew","phi","pho","phu","pia","pik","pip","pir","pis","pix","ply","pob","pod","poe","poh","poi","pol","pom","pon","pos","pow","pox","poy","pry","psi","pst","pua","pud","pug","pul","pun","pup","pur","pus","qed","qua","quo","rab","rad","rag","rah","raj","ras","rea","reb","ree","reg","reh","rel","res","ret","rhe","rho","ria","rib","rie","rit","rix","roc","roe","rog","roi","rot","rox","rud","rue","rug","rum","rut","rye","saa","sab","sac","sag","sah","sai","sal","sao","sap","sar","sas","sax","sed","seg","ser","ses","sew","sey","sha","shi","sho","shs","sib","sic","sie","sig","sil","sip","sis","sla","sly","sma","sny","sob","soc","sod","soe","sog","soh","sok","sol","sop","sos","sot","sou","sov","sow","soy","ssu","sts","sty","sud","sup","sur","swa","taa","tad","tae","tai","taj","tal","tam","tao","tar","tas","tat","tau","tav","taw","tay","tch","tec","tee","teg","tes","tew","tez","tha","ths","tib","tic","tid","tig","tis","tit","toa","tod","tog","toi","tol","tor","tos","tot","tou","tow","tox","tra","tri","tst","tua","tue","tug","tui","tum","tun","tup","tur","tus","tut","tux","twa","tye","tyt","ubi","udo","uke","ula","ull","ulu","ume","ump","ums","uns","ups","ura","ure","urf","urn","urs","ush","uss","ust","uta","uts","uva","vag","vas","vat","ved","vee","vex","vie","vim","vis","vow","wab","wad","wae","wag","wah","wan","wap","wat","waw","wed","wen","wer","wes","wey","wha","wid","wig","wim","wir","wis","wiz","wod","woe","wog","wok","wop","wos","wot","woy","wry","wud","wun","wut","wye","wyn","yad","yah","yak","yam","yan","yap","yar","yas","yat","yaw","yee","yen","yeo","yer","yew","yin","yip","yoi","yok","yom","yon","yor","yos","yow","yoy","yrs","yuh","zac","zag","zak","zar","zat","zed","zee","zel","zig"]},"4":{"c":["that","with","this","have","from","your","they","will","just","like","what","when","more","were","time","been","some","also","them","than","good","only","into","know","make","over","then","back","want","well","said","most","much","very","even","here","need","work","year","made","take","many","life","down","last","best","such","love","home","long","look","same","used","both","come","part","find","help","high","does","game","give","next","each","must","show","feel","sure","team","ever","keep","free","away","left","city","days","name","play","real","done","care","week","case","full","live","read","told","four","hard","mean","once","tell","seen","stop","call","head","took","came","side","went","less","line","open","area","face","five","kind","hope","news","able","book","post","talk","fact","half","hand","mind","body","food","true","lost","room","else","girl","nice","yeah","york","idea","past","move","wait","data","late","stay","deal","soon","turn","form","fire","easy","near","plan","west","list","meet","type","baby","song","word","gave","self","cost","main","road","town","fine","hear","rest","term","wife","date","goes","land","miss","shot","site","club","film","knew","lead","hold","star","test","view","hour","wish","gold","gone","king","bank","east","park","role","sent","bill","cool","rate","save","blue","fall","fast","felt","size","step","page","upon","hate","send","vote","lord","born","poor","code","door","hair","lose","pick","race","seem","sign","walk","loss","safe","army","goal","huge","ways","base","deep","mark","pass","risk","ball","card","dark","mine","note","wall","pain","rock","cold","beat","text","join","kept","sort","drop","fair","link","sale","tour","sell","sold","wide","fear","lady","plus","unit","hurt","rule","none","ship","band","cash","lack","wear","luck","rich","skin","thus","fish","glad","grow","trip","male","spot","holy","lots","shop","sick","cell","drug","foot","hall","mass","nine","heat","fell","ride","slow","tree","whom","wind","cent","lake","arms","fund","hill","jack","pull","push","rose","seat","draw","dude","gain","ring","rise","soul","wild","camp","cast","firm","till","gift","shut","wood","copy","dear","dogs","host","onto","rare","boss","wake","busy","farm","file","roll","edge","evil","iron","wine","core","port","flat","fuel","kick","mail","pair","zone","bear","boat","duty","path","rain","vice","warm","beer","crew","moon","suit","debt","grew","jump","user","flow","hero","joke","loan","soft","feed","pool","hole","milk","pack","snow","weak","cook","cute","fake","task","fill","pure","bird","bowl","meat","mode","neck","zero","jail","tiny","wave","fail","seek","solo","wing","bomb","salt","bell","blow","bond","mile","nick","flag","kiss","load","plot","rent","chat","diet","item","lane","mess","navy","tank","tend","yard","golf","laid","tool","mate","rice","roof","calm","dumb","hide","quit","sing","bike","burn","cake","loud","peak","grab","pink","tall","lock","nose","wise","aged","gang","lift","sons","bush","coal","hunt","inch","jury","tone","vast","auto","earn","grey","meal","rush","bone","gate","harm","thin","tied","drew","gear","wash","acid","duke","fort","gray","math","bath","mood","rank","sand","tape","wage","desk","rear","wire","belt","soil","ugly","deck","dust","rail","root","dean","hire","pray","sake","mill","pace","pope","spin","hook","seed","ward","coat","fate","gene","tube","epic","exit","poll","tear","wolf","bull","deny","ease","fame","tail","twin","boom","knee","teen","trap","bang","cure","bite","chip","dare","jazz","mask","ruin","cape","edit","seal","stem","beef","clay","drag","fool","loop","mall","rely","sole","tale","wore","bass","dual","gulf","logo","odds","pump","slip","dawn","tune","weed","bold","clip","exam","menu","oral","worn","lion","pipe","poem","rude","vary","dirt","lazy","shoe","chef","palm","pole","shed","folk","leaf","woke","dish","duck","hood","hung","lied","nail","poet","sink","skip","snap","swim","cave","dose","flip","punk","wrap","yoga","boot","bulk","coin","corn","raid","taxi","bare","bias","clue","earl","grid","soap","lens","aunt","flew","icon","ours","tier","crop","soup","beam","horn","lean","peer","pile","plug","bend","cage","disc","keen","mere","visa","deer","dive","heal","drum","grip","mild","noon","rage","silk","urge","ally","lung","pine","pose","pour","sang","cult","leak","mice","riot","slot","coke","dump","fold","myth","pale","toll","torn","hint","nest","reed","scan","span","tops","doll","hull","rope","bout","buzz","fled","foul","hack","lamp","oven","slim","spam","tent","tide","bolt","bust","cope","echo","hart","soda","fork","junk","pill","pork","arch","axis","goat","lamb","liar","slam","tire","warn","bail","buck","disk","sail","void","whip","wipe","chin","coup","dash","jerk","barn","bent","deaf","dock","feat","neat","sore","bean","bump","cart","cord","lawn","oval","pity","pond","prey","ruby","clan","hers","slap","bees","dame","eyed","melt","oath","stir","trek","amid","eats","hike","lame","lily","plea","sigh","dull","fare","idol","leap","prep","scam","swap","acre","bore","dial","halt","monk","norm","hail","lend","mint","bake","fury","glow","lone","papa","rode","sack","sung","toss","wool","dome","dope","rack","bury","fist","fond","frog","heir","moss","tomb","trim","haul","node","sour","saga","fade","lime","maid","surf","sync","bait","bark","levy","mock","spit","yell","envy","heel","swan","bald","boil","cone","isle","obey","ramp","reef","sage","zoom","bats","cube","guru","lace","pier","quiz","bash","doom","flee","hawk","memo","pony","shah","sofa","crow","font","glue","peel","tick","vent","bred","curb","foam","stab","chop","herb","herd","lick","mold","polo","prop","scar","vein","worm","cane","crab","dice","foil","gram","iris","ping","turf","bind","deed","gore","gown","halo","lent","mesh","temp","tray","cola","coma","meta","rust","stud","sunk","vain","coil","flex","hose","lava","null","pact","vest","vine","atom","hulk","jeep","knot","lust","rang","tile","verb","apex","calf","cork","fest","funk","lump","scum","tore","akin","gaze","idle","limb","peek","quad","roar","sank","aide","grim","mart","shin","watt","chic","pike","pulp","reel","alas","cite","dent","dove","gala","lure","mist","mole","rant","rash","ripe","sane","spun","acne","bulb","chew","dime","dire","hare","knit","mute","pint","spur","tilt","veil","dang","duel","helm","maze","sway","veto","zinc","brew","cove","cozy","neon","pest","poly","rift","atop","bing","ding","fiat","gill","hash","puck","rite","warp","womb","damp","feud","fuse","fuss","gale","hath","vale","vile","bale","chap","darn","geek","hymn","noun","reps","soak","sock","bloc","flaw","grad","hale","mare","ness","poke","yarn","buff","claw","grin","heap","muse","spec","beau","clad","dorm","drip","duct","sans","tang","colt","flux","undo","wary","flop","ouch","tame","taps","blur","brow","kite","lore","lush","mash","plum","puff","slid","tuck","ware","clap","dunk","lest","sect","vase","hoax","lite","mono","numb","pawn","reap","tidy","aura","comb","curl","dart","fore","mast","rave","robe","vita","weir","cuff","ling","loft","tyre","avid","bong","hind","hive","imam","mesa","moth","wink","axle","brag","coco","dine","flap","glee","knob","loaf","loot","musk","odor","slab","ammo","crib","lama","noir","punt","stew","thug","alto","char","hush","pear","slit","wand","iced","peck","raft","roam","swat","tram","boon","brat","bunk","gasp","gong","heed","lieu","loch","pong","sham","bead","daft","duly","dusk","mule"],"v":["abbs","abed","abet","ably","abut","acca","aced","aces","ache","achy","acme","acta","acts","actu","acyl","adat","adda","adds","ades","adit","aeon","aero","afar","agar","agee","agen","ager","ages","agha","agog","agon","agua","ahed","ahem","ahoy","aids","ails","aims","aint","aion","aire","airs","airy","ajar","alba","alco","aled","alen","ales","alfa","alga","alif","alls","alms","aloe","alps","alts","alum","alys","amar","amas","amba","ambo","ames","amin","amir","amis","amla","amma","amok","amor","amps","amyl","anan","anas","anda","ands","anew","anil","anis","ankh","anon","ansa","anta","ante","ants","anus","apes","apse","apts","aqua","arad","aras","arca","arcs","ares","argo","aria","arid","arks","arts","arty","aryl","asci","asem","ashy","asks","asse","assi","asta","atma","atta","aube","augh","auld","aver","aves","awed","awry","axed","axes","axon","ayah","ayes","baal","baar","baas","babu","bade","bads","baga","bago","bags","baht","bain","baka","baku","balk","balm","balu","banc","bane","bani","bans","baps","bara","barb","bard","bari","bars","baru","bask","bast","bate","batt","baud","bawl","bays","baze","beak","beal","beds","beek","beet","begs","behn","bela","bene","beng","beni","benj","benn","beno","bens","bere","berg","berm","bess","bets","bevy","bhat","bibb","bibi","bibs","bice","bick","bide","bids","bien","bier","biff","bigg","bigs","bile","bilk","binh","bink","bino","bins","bint","bios","birk","birr","biss","bits","blab","blas","bled","blip","blob","blot","blub","boar","boas","boba","bobo","bobs","bock","bode","bods","bogo","bogs","boho","bola","bole","boll","bolo","boma","bonk","bons","bony","boof","bool","boor","boos","bops","bora","bord","borg","boro","bors","bort","bose","bosh","bote","bots","bott","bows","boxy","boys","bozo","brae","bran","bras","bray","bree","bret","brig","brim","brin","brod","brot","brut","bubs","buda","buds","bufo","bugs","buhl","bums","buna","bund","bung","buns","bunt","buoy","burd","bure","burg","buri","burl","burp","burr","burt","busk","buss","buts","buys","byes","cabs","cade","cals","cams","cand","cans","caps","carp","cars","cask","cate","cats","caul","cava","caws","cays","cede","celt","cere","cern","cero","cess","cest","ceti","chai","chal","cham","chao","chas","chaw","chay","ched","chee","ches","chia","chih","chil","chis","chit","chol","chow","chub","chug","chum","chun","cigs","cine","cist","clam","clef","clem","clit","clod","clog","clop","clot","clow","coax","cobs","coda","cods","coed","cogs","coho","coif","coir","coli","coll","cols","cond","conn","cons","coop","coos","coot","copa","cops","cora","cors","cosh","coss","cosy","cote","coto","cots","coul","cowl","cows","crag","cram","cran","craw","crea","cree","croc","cros","crum","crus","crux","crys","cubs","cuck","cued","cues","cull","cums","cups","curd","curr","curt","cush","cusp","cuss","cuts","cyan","cyst","czar","dabs","dace","dada","dade","dado","dads","dain","dais","dali","dama","dams","dank","dans","dari","darr","dass","daub","daud","davy","daws","daze","debs","deem","dees","deft","defy","dele","demi","dene","dens","dere","derm","dern","desi","dess","deva","devs","dews","dewy","dhan","dhow","dian","dibs","dich","died","diem","dier","dies","digs","dike","dill","dims","dink","dint","diol","dips","dirk","diss","dita","diva","divs","docs","dodd","dodo","dods","doer","doff","doge","doit","doke","dole","dolt","doms","dons","doob","doon","dopa","dorn","dors","dory","dosa","doss","dote","dots","doty","dour","dowd","doze","dozy","drab","dram","drat","dray","drow","dubs","duds","dues","duet","duff","duma","dune","dung","duns","duos","dupe","dura","duro","dyad","dyce","dyed","dyer","dyes","dyne","ears","eave","ebbs","ebon","edgy","eels","eggs","eggy","egos","eked","elks","elle","ells","elms","emir","emit","empt","emus","ends","eons","epos","eras","eres","erne","eros","errs","esca","espy","etch","etna","eves","ewes","exes","exon","eyes","eyre","fack","fads","faff","fags","fain","fang","fans","fant","faro","fars","fash","fats","faun","fawn","faze","feck","feds","fees","feis","fels","fend","fens","fern","fess","fibs","fico","fide","fied","fife","fifo","figs","filo","fils","fink","fins","fips","firs","fisc","fits","fizz","flak","flam","flan","flax","flay","flea","flit","flix","floe","flog","flub","flue","flys","foal","fobs","foci","foes","fogo","fogs","fons","fora","fors","fowl","foxy","frae","frap","frat","fray","fret","frig","friz","fuji","fume","furs","fuze","fuzz","gabi","gaby","gaff","gage","gags","gait","gali","gall","gals","galt","gams","gane","gans","gant","gaol","gape","gaps","gara","garb","gare","garn","gars","gash","gass","gast","gata","gats","gaur","gawk","gays","gazi","gees","geet","gein","geld","gell","gels","gems","gena","gens","gent","germ","gers","gest","geta","gets","geum","ghat","ghee","gibe","gies","gifs","gigs","gild","gilt","gimp","ging","gins","gird","giro","gish","gist","gits","glam","glia","glib","glug","glum","glut","gnat","gnaw","goad","gobi","gobs","goby","gods","goel","goer","goff","gogo","gola","goli","goof","goon","goos","gora","gory","goss","gots","gout","gove","gras","grat","gree","gris","grit","grog","gros","grub","guan","guar","gude","guff","gugu","gull","gulp","gump","gums","guna","gunk","guns","gurl","gush","gust","guts","guys","gyms","gyre","gyro","hade","haft","hags","hain","hake","haku","hala","hals","hame","hams","hans","haps","hark","harp","harr","hats","hatt","haus","haws","haya","hays","haze","hazy","heer","heft","heis","hele","heme","hemp","hems","hens","hern","hewn","hexa","hick","hilt","hing","hips","hiro","hiss","hist","hits","hoar","hobo","hock","hoed","hogs","holl","holm","hone","honk","hoof","hoon","hoop","hoot","hopi","hops","hora","hots","hove","howl","hows","hubs","huck","hued","hues","huff","hugs","hula","hulu","hump","hums","hunk","hurl","hurr","husk","huss","huts","hypo","ibex","ibid","ibis","ices","ides","idly","iffy","ilex","ilia","ills","illy","imps","imus","inde","ings","inks","inky","inns","ions","iota","irks","isms","isos","itch","iter","iwas","jabs","jags","jama","jamb","jami","jams","jann","japs","jara","jarl","jars","jati","jaws","jays","jeer","jehu","jell","jest","jets","jibe","jigs","jing","jinn","jinx","jiva","jive","jobs","jock","joes","jogs","jolt","joss","jota","jowl","joys","juba","judo","jugs","juju","juke","jure","jute","juts","jynx","kail","kaka","kaki","kala","kale","kali","kalo","kame","kana","kapa","kapp","karo","kath","kats","kava","kayo","kays","kazi","keck","keds","keel","kegs","kell","kelp","kemp","keno","kens","kern","keto","keys","khat","kids","kiel","kier","kiki","kiku","kiln","kilo","kilt","kims","kina","kink","kino","kins","kiri","kish","kist","kith","kits","kiva","kivu","kiwi","knut","kobi","koda","kohl","koko","koku","kola","kolo","kona","kopi","kora","kore","kori","kors","koss","koto","kras","kuan","kuba","kudu","kuei","kuku","kula","kusa","kwan","labs","lacs","lacy","lade","lads","lags","lain","lair","lalo","lank","lans","laps","lard","lari","lark","lars","lash","lass","lata","lath","lats","laud","lave","laws","lays","laze","leal","lear","leas","leat","lech","lede","leds","leed","leek","leer","lees","leet","legs","lehr","leis","lene","leno","lets","lewd","leys","lice","lich","lido","lids","lief","lien","lier","lies","lile","lill","lilt","limo","limp","lina","linn","lino","lins","lint","lipa","lips","lira","lire","lish","lisp","liss","lith","llyn","loam","lobe","lobo","lobs","loca","loci","loco","lode","loge","logs","loin","loka","loke","loll","loma","loom","loon","loos","lope","lora","lori","lorn","loro","lory","lota","loup","lout","lows","lowy","lube","luce","ludo","luff","luge","lugs","lull","lulu","lune","lunn","lunt","lupe","lurk","lusk","lute","luxe","lynx","lyra","lyre","lyse","maam","mace","maco","macs","mado","mads","maes","mage","magi","mags","maha","maim","maki","mako","mala","malm","malo","mals","malt","mamo","mana","mand","mane","mang","mani","mano","mans","maps","marl","maro","mars","maru","masa","mats","maud","maul","maus","mays","maza","mead","meek","mein","mela","meld","mele","mell","mems","mend","meng","mens","merk","merl","mero","meso","mete","mets","mews","mian","mica","mico","mids","mien","migs","mila","mils","milt","mima","mime","mims","mina","mink","mino","mins","minx","mire","miro","mise","mite","mitt","moan","moat","mobs","mohr","mojo","moke","moko","mola","moll","molt","moly","momo","mone","mong","mons","moor","moos","moot","mope","mops","mora","morg","morn","moro","mors","mort","mote","mots","mott","mous","mown","mows","moyo","muck","mudd","muds","muff","mugs","muir","mulk","mull","mult","mums","mung","mura","murk","mush","muss","muta","muth","mutt","myst","naam","naas","nabs","nace","nach","naga","nags","naif","naik","nain","nant","napa","nape","naps","nard","nars","nary","nasi","nast","nats","nave","nays","neem","neer","nees","neet","nema","neos","nets","neve","newt","ngai","nibs","nigh","nils","nims","nips","nito","nits","nobs","nock","nods","noll","nolo","noma","nome","nook","nori","nosh","nosy","nots","nous","nows","nowt","nubs","nuke","nuns","nuts","oaks","oaky","oars","oats","oban","obed","obit","oboe","ochs","oded","odes","odum","offs","ogle","ogre","ohms","oils","oily","okra","olam","olds","oleo","olio","olla","omen","omer","omit","ones","onus","onyx","ooze","opal","oped","opts","opus","oras","orbs","orcs","ores","oses","oust","outs","ovas","ovum","owed","owes","owls","owns","oxen","paar","paca","paco","pacs","pads","pahs","paik","pail","pais","pali","pall","palp","pals","pane","pang","pans","pant","pape","paps","pard","pare","pari","parr","pars","pash","pata","pate","pato","pats","pave","paws","pays","peal","peas","peat","peds","peed","peen","peep","pees","pegs","pell","pelt","pend","pens","pent","peon","peps","peri","perk","perm","pern","pers","pert","pesa","peso","peto","pets","pews","phew","phon","phos","phot","pica","pice","pico","pics","pict","pied","pies","piet","pigs","pika","pili","pina","pino","pins","pipa","pips","pish","piso","pita","pith","pits","plat","pleb","pled","plex","plod","plop","plow","ploy","pock","poco","pods","pois","polk","pols","pomp","poms","pone","pons","pont","poof","pooh","poon","poot","pops","pore","posh","poss","posy","pote","pots","pott","pout","pows","pram","prat","prim","prob","prod","prog","pros","prow","pubs","puce","pugh","pugs","puja","puke","puli","puls","puma","puna","puns","puny","pupa","pups","purl","purr","puts","putt","pyke","pyre","pyro","quan","quas","quay","quid","quin","quip","quis","quod","quot","raad","rach","racy","rada","rads","raed","raff","raga","rags","rais","raja","rake","raki","raku","rame","rami","rams","rana","rane","rani","rann","rans","raps","rapt","rasa","rasp","rata","rath","rats","raws","raya","rays","raze","razz","ream","reas","rebs","reck","rect","redd","rede","redo","reds","reek","reem","rees","reet","refs","regs","rein","reis","reit","rend","resp","reve","revs","rhea","rial","rias","ribs","ried","ries","rife","riff","rigs","rile","rima","rime","rims","rind","rink","rios","ripa","rips","rist","riva","rive","roan","robs","rodd","rods","roid","rois","romp","rone","rood","rook","roon","rosy","rota","rote","roto","rots","rout","rove","rows","roxy","rubs","ruck","rudd","rues","ruff","rugs","rukh","rump","rums","rune","rung","runs","runt","rupa","ruse","rusk","ruts","saas","sabe","saco","sacs","sade","sado","sadr","sago","sags","saic","sain","sais","saki","samp","sams","sant","sapa","saps","sare","sari","sark","sars","sasa","sash","sass","sate","sats","sawn","saws","saya","says","scab","scad","scat","scot","scow","scud","seam","sear","seas","secs","seel","seep","seer","sees","sele","seme","sens","sera","sere","serf","sero","sers","sert","sess","seta","sets","sett","sewn","sews","sext","shad","shag","shan","shap","shat","shay","shea","shee","sher","shes","shih","shim","shiv","shod","shoo","shor","shou","shug","shul","shun","sibs","sidi","sift","sigs","sika","sike","sill","silo","sils","silt","sima","sime","simp","sina","sind","sine","sins","sion","sips","sire","sirs","sisi","sith","sits","siva","skal","skee","skew","skid","skim","skis","skit","slag","slat","slaw","slay","sled","slee","slew","slob","sloe","slog","slop","slug","slum","slur","smee","smit","smog","smug","smut","snag","snip","snob","snog","snot","snub","snug","soar","sobs","soco","socs","sods","soes","soho","soja","soke","sola","soli","sols","soma","sook","soot","soph","sops","sora","sori","sory","soso","sous","sown","sows","soya","spar","spas","spat","spay","sped","spew","spor","spry","spud","stag","stam","stap","sten","stim","stow","stra","stub","stun","subs","suds","sued","sues","suet","sulk","sump","sums","sunn","suns","sunt","supa","supe","sura","susi","susu","swab","swag","swam","swig","swot","swum","syed","syne","tabs","tabu","tach","tack","tact","taft","tags","taha","tain","tait","tala","talc","tali","tamp","tams","tana","tane","tans","taos","tapa","tapu","tare","tari","tarn","taro","tarp","tarr","tars","tart","tash","tass","tats","tatu","taut","tawa","teak","teal","teas","teat","teck","teds","teed","teel","teem","tees","teil","tele","teng","tens","tera","tern","tete","thar","thaw","thes","thew","thon","thos","thro","thud","tice","tics","tien","ties","tiff","tine","ting","tink","tins","tint","tips","tite","titi","toad","tobe","tock","toed","toes","toff","toft","tofu","toga","togs","toho","toil","toit","toke","toko","tole","tolu","tome","toms","tong","tonk","tons","toon","toot","tope","toph","topi","topo","tora","toro","tors","tort","toru","tosh","tote","toto","tots","toty","tous","tout","tows","toys","tras","trey","trig","trin","tris","trod","tron","trot","trow","trys","tsar","tsun","tuan","tuba","tubs","tues","tufa","tuff","tuft","tugs","tuke","tula","tule","tums","tung","tuns","turk","tush","tusk","tuts","tutu","twas","twee","twig","twit","twos","tyke","typo","tyro","ulla","ulna","umph","umps","unde","updo","ural","uran","urea","uric","urns","usar","uses","vail","vali","vamp","vane","vang","vans","vara","vari","vasa","vass","vasu","vats","veal","veen","veep","veer","vela","vell","velo","vend","vert","vets","vial","vied","vier","vies","vila","vill","vina","vino","vint","viol","vise","viva","vive","vole","vols","volt","vows","wace","wack","wadi","wads","waft","wags","waif","wail","wain","waka","wale","wali","wane","wark","wars","wart","wasp","wass","wast","wats","wavy","wawa","waxy","weal","wean","webs","weds","ween","weep","wees","weet","weft","weld","welk","welt","wend","wept","wert","weta","wets","weve","wham","whan","whee","whet","whew","whey","whig","whim","whir","whit","whiz","whoo","whos","whys","wick","wigs","wile","wilk","wilt","wily","wimp","wins","wint","wird","wiry","wisp","wits","woes","wold","woof","woon","woos","wort","wove","wows","wren","writ","wuss","wynn","wyss","yaba","yagi","yair","yaks","yams","yank","yare","yass","yawl","yawn","yaya","yeas","yelp","yeni","yess","yips","yogi","yoke","yolk","yore","youd","yous","yuck","yule","yurt","zags","zain","zant","zany","zeal","zein","zest","zeta","zing","zink","zips","zira","zoos"]},"5":{"c":["about","their","there","which","would","other","after","first","think","could","these","where","right","being","going","still","never","those","world","great","while","every","state","three","since","under","thing","house","place","again","found","might","money","night","until","doing","group","start","times","today","point","music","power","water","based","small","white","later","order","party","thank","black","whole","maybe","story","least","early","local","video","young","court","given","level","often","death","south","known","large","wrong","along","needs","class","close","comes","cause","happy","human","woman","leave","north","watch","light","short","taken","third","among","check","heart","child","major","media","phone","quite","works","final","front","ready","bring","march","study","clear","month","board","field","fight","force","issue","price","space","total","above","share","sense","break","event","sorry","guess","learn","added","alone","movie","press","tried","worth","sound","value","round","stand","stuff","drive","green","match","model","trust","range","trade","chief","lower","style","blood","china","stage","title","enjoy","cover","legal","seven","staff","super","union","built","crazy","daily","paper","voice","whose","earth","below","offer","sleep","table","truth","build","piece","visit","wrote","river","shall","speak","write","album","eight","funny","peace","spent","store","track","ahead","allow","brown","radio","cross","focus","speed","extra","quick","agree","clean","photo","scene","spend","coach","heavy","train","claim","hotel","judge","brain","floor","image","meant","reach","civil","dance","stock","trump","worst","beach","ended","older","color","dream","grand","sweet","touch","doubt","drink","shown","basic","carry","crime","fully","plant","smith","worse","award","block","lived","avoid","catch","coast","trial","truly","queen","broke","glass","prior","royal","serve","begin","twice","worry","brand","count","fresh","mouth","owner","scale","score","smart","throw","click","faith","metal","agent","apply","basis","enter","prime","waste","weird","adult","grade","stone","apart","aware","fifth","birth","labor","lucky","prove","tough","alive","apple","dress","horse","magic","stick","turns","frank","guide","raise","treat","yours","youth","funds","exist","guard","shoot","sides","solid","sport","taste","hello","links","plane","shape","upper","cheap","joint","steel","tired","crowd","enemy","fixed","limit","ocean","proof","chair","honor","noted","stuck","sugar","drama","entry","grant","grown","lying","route","saved","smoke","squad","teach","abuse","angry","laugh","lunch","storm","actor","chain","equal","quiet","split","urban","fault","mixed","phase","smile","truck","blame","dying","false","fired","novel","shirt","cream","giant","mayor","minor","theme","usual","draft","drunk","spoke","upset","cycle","goods","armed","aside","empty","prize","rural","admit","favor","frame","guest","teeth","bunch","fruit","index","shift","stood","tight","crown","grace","chose","crash","depth","dirty","error","noise","panel","plate","shame","cable","print","sight","broad","drawn","motor","solar","blind","brief","chest","debut","paint","pilot","steam","thats","exact","quote","swear","trend","bread","inner","reply","tower","wheel","faced","pride","rough","smell","topic","pants","sharp","trick","audio","chart","mount","occur","argue","awful","bound","cloud","loose","moral","shock","thick","threw","angel","bonus","flash","gross","refer","trail","uncle","badly","chase","ideal","clock","label","naked","pitch","pizza","plain","anger","comic","ghost","newly","skill","solve","trash","virus","boost","crack","hired","knife","saint","steal","buddy","delay","elite","forth","layer","marry","nurse","sheet","bench","idiot","medal","shell","silly","angle","forum","grass","hence","rapid","sixth","valid","vital","creek","fraud","honey","ratio","scary","spell","sword","begun","daddy","drove","glory","juice","logic","strip","dozen","fancy","input","knock","ought","blues","flood","rally","swing","alert","arena","boots","brave","fleet","robin","shake","shore","blast","pound","punch","grave","mouse","piano","slave","craft","devil","rated","sauce","slide","tiger","alien","beast","candy","fifty","relax","alarm","globe","hoped","spare","chaos","corps","opera","quest","sized","anime","lover","panic","scope","stays","alpha","brick","gains","mercy","outer","screw","venue","wages","habit","naval","noble","pussy","robot","toxic","wound","asset","baker","brush","essay","maker","snake","ultra","usage","canal","climb","fever","fluid","nasty","twist","unity","blown","chips","fence","stole","dealt","flesh","forty","laser","loyal","patch","radar","villa","adopt","blade","cargo","cried","humor","nerve","sheep","trace","bases","chill","didnt","grain","liver","mines","rifle","rival","sadly","sizes","slept","spray","suite","verse","bless","chuck","couch","crush","genre","lease","shine","tweet","inter","react","rocky","shade","teens","vocal","yield","bacon","burst","costa","salad","stake","swift","awake","blank","curve","harsh","hurry","organ","pearl","sweat","alike","arrow","cabin","eagle","eaten","guilt","haven","theft","valve","charm","cruel","delta","ridge","tribe","canon","stamp","voter","witch","array","belly","booth","cliff","derby","fatal","lemon","shark","tales","dairy","diary","drill","jeans","meter","olive","setup","skull","smash","basin","breed","bride","chick","fairy","freak","grief","lined","lodge","merit","micro","rebel","tooth","viral","widow","beard","curse","drain","flame","ninth","penny","petty","reign","scare","sunny","cheat","cheer","chile","demon","elder","fiber","fried","pulse","realm","shout","alter","brass","graph","shook","stack","aging","audit","clips","dried","singh","spite","burnt","buyer","cease","cloth","eager","elect","lobby","orbit","ranch","trunk","badge","ferry","gauge","rider","shelf","width","legit","loser","sheer","stark","thumb","wheat","wrist","acute","civic","clerk","crude","drone","flour","minus","pause","puppy","slice","vinyl","probe","remix","sneak","spark","steep","straw","weigh","adapt","dense","whale","amber","ankle","armor","berry","clash","grasp","handy","manga","poker","scout","steak","sweep","tumor","cheek","curry","drake","polar","skirt","spike","toast","waist","wreck","blend","brake","cough","depot","drank","feast","frost","purse","tense","chess","float","grind","grove","hobby","lance","lynch","risky","sided","sober","spice","swept","towel","arise","ashes","bloom","clown","dodge","guild","prone","siege","sixty","sonic","spine","admin","baked","crane","donor","honda","tenth","batch","paste","plaza","skies","stare","blunt","champ","ditch","riley","scrap","shaft","slope","snack","stern","stiff","sworn","unite","vault","wagon","midst","mommy","onion","rogue","abbey","baron","bunny","choir","karma","shiny","spoon","thief","whats","alley","bully","burke","marsh","messy","roast","salon","tuned","vague","coral","covid","dough","hardy","irony","maple","relay","risen","stunt","freed","ivory","niche","porch","utter","walsh","creep","elbow","exile","goose","grill","ruler","spill","swamp","tasty","urine","decay","flown","imply","merry","reset","shave","vodka","drift","hatch","niece","scent","slate","surge","token","yacht","manor","pupil","spoil","altar","atlas","fatty","flush","hairy","ounce","seize","spicy","sting","wired","belle","raven","stall","strap","bliss","daisy","faint","forge","notch","omega","queue","trout","bravo","crawl","digit","flint","jelly","lunar","peach","silva","cedar","heath","pinch","queer","rover","syrup","traps","bowls","dwarf","liner","merge","moron","naive","rigid","vivid","boxer","brook","hedge","joker","laden","rainy","salty","serum","skate","stray","tempo","torch","turbo","arose","blink","chili","excel","faded","genus","glove","greed","greet","owing","proxy","renew","rumor","stoke","thigh","troll","aisle","amino","bleed","brace","choke","motto","onset","props","prose","razor","steer","ample","bingo","brock","cubic","macro","shady","slack","slick","stove","tract","vista","vogue","adore","creed","crisp","crust","flora","gamma","grape","juicy","moody","prank","spear","stain","tidal","wrath","blaze","chalk","flock","hyper","moist","monte","rabbi","scoop","scrub","shale","trait","troop","wasnt","clone","drown","jewel","obese","piper","scarf","timer","tying","wakes","borne","dusty","focal","noisy","snail","tutor","verge","yeast","erase","manly","oxide","pence","repay","ropes","rouge","shove","snaps","basil","booze","chord","crest","fetch","fuzzy","nexus","optic","panda","slash","baton","camel","chunk","cocoa","comet","dread","dummy","flank","flare","lever","pedal","query","sewer","smack","swell","align","attic","await","cache","comfy","flick","funky","groom","hogan","hydro","lyric","plead","clive","debit","lotus","malik","tally","timed","wedge","alloy","crank","linen","moose","motel","resin","rusty","stint","weary","agony","binge","caste","chant","colon","curly","fetus","mound","muddy","weber","abide","avail","booty","hanna","madam","piles","poppy","tease","bluff","flyer","miner","needy","swipe","tango","blitz","cigar","circa","cloak","dover","dwell","fiery","goofy","jolly","mummy","purge","rhino","venom","windy","blush","furry","mango","oasis","oddly","paced","pagan","psalm","rhyme","savvy","spree","vapor","witty","woven","amend","bloke","bowel","cater","deity","edged","finch","sedan","slang","algae","bowie","dolly","ethic","flair","haunt","hazel","jenna","slain","specs","stash","viola","waved","yummy","adobe","brawl","chevy","clint","logos","quota","swore","vomit","weave","denim","erect","flirt","flute","matte","stool","taxed","tibet","tread","truce","unfit","aloud","boast","brink","cobra","porto","sigma","usher","annex","barge","birch","bland","bribe","canoe","cider","equip","havoc","humid","milky","mixer","nicky","pivot","ryder","suing","arbor","cisco","cling","icing","jihad","lapse","login","mimic","mural","nasal","patel","quasi","reese","cameo","deter","diner","envoy","fungi","gravy","psych","rinse","scalp","squat","thorn","toned","wharf","wiser","crate","crave","gloss","graft","guise","leash","mater","rodeo","shire","swung","taboo","alias","annoy","grail","kappa","liter","opium","penal","plank","privy","siren","smear","snowy","stalk","stink","swine","clamp","inlet","kudos","mains","mould","quake","racer","recap","shaky","stout","stump","wally","berth","mania","parry","patio"],"v":["aback","abate","abbas","abbot","abhor","abled","abode","abort","abuts","abuzz","abyss","ached","aches","acids","acker","acorn","acres","acrid","acted","actin","acton","actus","adage","adder","adept","adieu","adorn","aegis","aeons","aerie","affix","afire","afoot","afore","afoul","agama","agape","agate","agers","agger","agile","agios","aglow","agnus","agora","aguas","ahsan","aided","aides","ailes","aimed","aimer","aired","aires","akins","alamo","aland","alans","alban","albee","albus","alder","aleph","algal","alibi","aliso","alkyl","allay","aller","allot","allyl","almas","aloft","aloof","altho","altos","alums","alvar","alway","amala","amani","amass","amaze","ambit","amble","ameen","amide","amine","amiss","amity","amman","amour","amped","amply","amuck","amuse","anent","angst","anima","anion","anise","anker","annas","annul","anode","anons","ansar","antes","antic","antis","anvil","aorta","apace","aphid","aping","apnea","apron","aptly","arche","archy","ardor","areal","areas","argon","argos","arias","arjun","arles","armys","arnis","aroma","arras","arris","arsed","arses","arson","artha","asana","ascii","ascot","ashen","ashur","asked","asker","askew","asoka","aspen","aspic","assay","assed","asses","assis","aster","astor","atlee","atman","atmos","atoll","atoms","atone","atria","attar","auger","aught","augur","aunts","aural","auras","auric","aurum","autos","auxin","avast","avert","avian","awash","aways","awoke","axial","axils","axiom","axles","axons","azide","azure","babby","babes","babys","bacca","bache","backs","bafta","bagel","baggy","bahar","bails","bains","bairn","baits","bajan","bakes","baldy","baler","bales","balks","balli","balls","bally","balms","balmy","baloo","balsa","banal","banca","banco","banda","bande","bando","bands","bandy","banes","banga","bangs","banjo","banks","banky","banns","barbe","barbs","bardo","bards","bared","bares","baris","barks","barmy","barns","barra","barth","basal","basso","basta","baste","bated","bates","bathe","baths","batik","batts","batty","bayou","beads","beady","beaks","beals","beams","beano","beans","bears","beata","beats","beaut","beaux","bebop","becks","beech","beefs","beefy","beens","beers","beery","beets","befit","begat","beget","begum","beige","beira","belay","belch","belie","bells","belts","benda","bends","bendy","benes","benet","benjy","benzo","beret","berms","berne","berri","beryl","beset","bests","betas","betel","betis","bevel","bezel","biddy","bidet","biggs","bight","bigot","bijou","biked","bikes","bilbo","biles","bilge","billa","bills","binds","binks","biome","biota","biped","bipod","birds","birdy","birks","bison","biter","bites","bitty","bizet","blain","blanc","blare","blart","blase","blass","bleak","bleat","blest","blick","blimp","blips","bloat","blobs","blocs","bloop","blore","blots","blows","blued","bluer","bluey","blurb","blurs","blurt","boars","boats","bocce","boden","bodes","bodhi","bogan","bogey","boggy","bogie","bogle","bogue","bogus","boils","bolas","boles","bolts","bolus","bombs","bonds","boned","boner","bones","bongo","bongs","bonny","booby","booed","books","booms","boons","boozy","boras","borax","bored","borer","bores","boric","borns","boron","boros","bosch","bosom","bossy","botch","bothy","botts","bough","boule","bourg","bourn","bouts","bowed","bower","boyer","bozos","brach","brack","brads","braes","brags","braid","brant","brash","brats","brawn","bream","breck","brede","breds","brees","breve","brews","briar","brier","brill","brims","brine","briny","brisk","brits","broch","broil","brome","bronc","brood","broom","broth","brows","bruin","brunt","brute","bubby","bucko","bucks","bucky","budge","buffs","buffy","buggy","bugle","bulbs","bulge","bulks","bulky","bulla","bulls","bumps","bumpy","bunce","bundy","bungo","bunks","bunty","buoys","burgh","burka","burly","burns","burps","burro","burrs","burry","bursa","busby","bused","bushy","busts","butch","butte","butts","butty","butyl","buxom","buzzy","bylaw","byway","cabal","cabot","cacao","cacti","caddy","cadet","cadre","caged","cages","cagey","caird","cairn","cajun","caked","cakes","cakey","calli","calls","calms","calve","calyx","campo","camps","camus","caned","canes","canna","canny","canto","caped","capel","caper","capes","capon","cappy","carat","carbo","cards","cared","carer","cares","carob","carom","carte","carts","carty","carve","caryl","casco","cased","cases","casks","casse","casts","catan","cates","catty","caved","caves","cavil","ceded","cedes","cella","cello","cells","celts","cento","cents","cerci","ceres","chads","chafe","chaff","chaka","chaps","chard","chars","chasm","chats","chaya","cheep","chefs","chela","cheng","chert","chews","chewy","chico","chide","chien","chime","chine","ching","chink","chino","chins","chiro","chirp","chive","chock","chola","chomp","chops","chore","chowk","chubs","chugs","chump","chums","churn","chute","cilia","cinch","cited","cites","citys","civet","clack","clams","clang","clank","clans","claps","claro","clary","clasp","clave","claws","clays","cleat","cleft","cleve","clift","cline","clink","clods","clogs","clots","clout","clove","clubs","cluck","clued","clues","clump","clung","clunk","coals","coats","cobby","coble","cocks","cocky","cocos","coded","coder","codes","codex","codon","coeds","coffs","coils","coins","coked","coker","cokes","colas","colds","coles","colic","colts","comas","combs","comer","comma","compo","conch","cones","conga","conic","conte","conus","cooed","cooks","cools","cooly","coons","coops","coots","coped","copes","copra","copse","coram","cords","cordy","cored","cores","corgi","corks","corky","corns","corny","corse","costs","cotes","cotta","coupe","coups","coves","covet","covey","cowed","cower","coyly","crabs","crags","crain","crake","cramp","craps","crass","craze","creak","creat","creel","crepe","crept","cress","crews","cribs","crick","crier","crimp","criss","croak","crock","crocs","croft","crone","cronk","crony","crook","croon","crops","crore","croup","crows","crumb","crump","crunk","cruse","crypt","cubby","cubed","cubes","cubit","cucks","cuddy","cuffs","culls","cully","culpa","cults","cumin","curbs","curds","cured","cures","curie","curio","curls","curvy","cushy","cusps","cutch","cutie","cutty","cynic","cysts","czars","daffy","dales","dally","daman","damas","dames","damme","damns","dandy","danks","darby","dared","dares","darks","darts","dated","dater","dates","datum","daunt","dawns","dayal","dazed","deads","deals","deans","dears","deary","debar","debby","debts","decal","decks","decoy","decry","deeds","deems","deeps","deers","defer","degas","deign","deism","deist","delft","dells","delve","demis","demos","dents","denys","derma","derry","desks","deuce","devas","dewan","dhoni","dhoti","dials","diced","dices","dicks","dicky","dicta","diddy","didst","diene","diets","dikes","dilli","dilly","dimer","dimes","dimly","dinar","dined","dines","dingo","dings","dingy","dinks","dinky","diode","dirge","dirks","discs","disks","ditto","ditty","divan","divas","dived","diver","dives","divot","divvy","dixie","dixit","dizzy","dobby","docks","dodds","dodgy","doers","doest","doggo","doggy","dogma","doily","doled","doles","dolls","dolor","domed","domes","dongs","dooms","doors","doped","dopes","dopey","doria","dorje","dorms","dosed","doses","doted","dotes","dotty","douce","douse","doves","dowdy","dowel","dower","dowie","downs","downy","dowry","dozed","dozer","drago","drags","drams","drang","drape","drawl","draws","dregs","drews","drier","drips","droit","droll","drona","drool","droop","drops","dross","drugs","druid","drums","dryad","dryly","duals","ducal","ducat","duchy","ducks","ducts","dudes","duels","duets","dukes","dulls","dumas","dumps","dumpy","dunce","dunes","dungy","dunks","dunne","dunst","duped","duper","dupes","dural","duras","durst","dusky","dusts","duvet","dwelt","dyers","dykes","eared","earls","earns","eased","easel","eases","easts","eater","eaves","ebbed","ebony","echos","ecole","edema","edges","edict","edify","edits","eerie","egged","egger","egret","eider","eject","eland","elegy","elfin","elles","elope","elses","elude","elves","embed","ember","emcee","emery","emits","emmer","emmet","emote","enact","ender","endow","enema","ennui","enrol","ensue","epics","epoch","ergot","erika","erode","erred","erupt","ester","ethel","ether","ethos","ethyl","etude","evade","evens","evers","evert","evict","evils","evoke","ewers","exalt","exams","exert","exits","exons","expel","extol","exude","eying","eyrie","fable","faces","facet","facts","fader","fades","faery","fagot","fails","fairs","faked","faker","fakes","fakir","falls","famed","fangs","fanon","farce","fared","fares","farms","fasts","fated","fates","fatwa","faust","fawns","fayed","fazed","fears","feats","fecal","feces","feeds","feels","feign","feint","feist","fells","felon","felts","femur","fends","feral","feria","ferme","ferns","ferri","fests","fetal","feted","fetid","feuds","fides","fiend","fifer","filch","filed","filer","files","filet","fills","filly","films","filmy","filth","finds","fined","finer","fines","finis","finks","finny","fires","firms","firth","fishy","fists","fitch","fived","fiver","fives","fixer","fizzy","flack","flags","flail","flake","flaky","flaps","flask","flats","flaws","fleas","fleck","flees","flier","fling","flips","flits","floes","flops","flory","floss","flout","flows","fluff","fluke","flume","flung","flunk","fluor","foals","foams","foamy","foggy","fogle","foils","foist","folds","foles","folie","folio","folks","folly","fonds","fonts","foods","fools","foots","footy","foray","fords","forgo","forks","forme","forms","forte","forts","fossa","fosse","fouls","fount","fours","fovea","fowls","foyer","frack","frail","franc","freer","frees","frets","friar","frill","frisk","frist","frith","frits","frizz","frock","frogs","frond","frosh","froth","frown","froze","fryer","fudge","fuels","fugue","fumed","fumes","furor","furze","fused","fuses","fussy","gabby","gable","gaffe","gages","gaily","galas","galea","gales","galla","galls","gally","gamba","gamed","games","gammy","gamut","ganga","gangs","ganja","gaped","gapes","garth","gasps","gassy","gated","gates","gator","gaudy","gault","gaunt","gauss","gauze","gauzy","gavel","gazed","gazer","gazes","gears","gecko","geeks","geese","gemma","genes","genet","genie","genii","gents","geode","germs","gesso","geste","getup","ghats","ghazi","ghoul","gibby","giddy","gifts","gills","gilly","gilts","ginny","girls","girly","girth","giver","gives","glace","glade","gland","glans","glare","glaze","gleam","glean","glebe","glens","glial","glide","glint","gloat","gloom","glows","gluck","glued","glues","glyph","gnash","gnats","gnome","goals","goats","godly","goers","golds","goldy","golem","golfs","golly","gomer","goner","gongs","gonne","goody","goofs","goons","goran","gored","gores","gorge","gorse","gotch","gouge","gourd","gowan","gowns","goyim","grabs","grads","graff","grama","grams","grate","grats","grays","graze","grebe","greys","grice","grids","griff","grift","grime","grimy","grins","gripe","grips","grist","grits","groan","groat","groff","groin","groot","grope","grosz","grout","growl","grows","grubs","gruel","gruff","grump","grunt","guano","guava","guile","gulch","gules","gulfs","gulls","gully","gulps","gumbo","gumby","gummy","gundy","gunny","guppy","gurls","gurus","gushy","gusto","gusts","gusty","gutta","guyer","gyles","gyros","gyrus","hacks","hacky","hades","hadji","hafiz","hagia","hails","haire","hairs","hakim","halal","halas","hales","halls","halos","halts","halve","hamed","hamel","hames","hammy","hamsa","hamza","hance","hands","hanif","hanks","hanky","hansa","hanse","hants","hards","harem","hares","harks","harms","harps","harts","hasan","hasta","haste","hasty","hated","hater","hates","haugh","hauls","havel","haver","haves","hawks","hazed","hazen","heads","heady","heald","heals","heaps","hears","heats","heave","heeds","heels","hefty","heigh","heirs","helio","helix","hells","helly","helms","helps","henna","henny","herbs","herby","herds","heres","herne","heron","heros","hertz","hicks","hider","hides","hield","highs","hight","hiked","hiker","hikes","hills","hilly","hilts","hinch","hinds","hinge","hints","hippo","hippy","hires","hitch","hives","hoard","hoary","hobos","hocks","hocus","hoist","hokey","hokum","holds","holed","holes","holey","holla","homed","homes","homey","homos","hondo","honed","hones","honks","hooch","hoods","hoofs","hooks","hooky","hoops","hoose","hoots","hopes","hoppy","horas","horde","horns","horst","hosed","hoses","hosts","hotch","hotly","hough","hound","hours","hovel","hover","howdy","howes","howls","hoyle","hubba","hubbs","hubby","huffs","huffy","hulks","hulls","humic","humph","humps","humus","hunch","hunks","hunky","hunts","hurls","hurly","huron","hurst","hurts","husks","husky","hussy","hutch","hyena","hymen","hymns","hynde","hynes","hyoid","hyped","icons","ideas","idiom","idled","idler","idles","idols","igloo","ileum","iliac","ilium","imago","imams","imbue","impel","inane","incur","indic","inept","inert","infer","infra","ingle","ingot","inked","inlaw","inlay","inset","ionic","irate","irian","irked","irons","islay","isles","islet","issei","itchy","items","ivins","jacko","jacks","jaded","jades","jager","jails","jakes","jambo","jammy","janes","jared","jarry","jaunt","jawed","jazzy","jeeps","jeers","jeffs","jerez","jerks","jerky","jetty","jibes","jiffy","jiggy","jingo","jinja","jinks","jinny","jirga","jocko","jocks","joeys","joins","joist","joked","jokes","jolts","joshi","josie","joule","jours","joust","jowls","jukes","julep","julio","jumbo","jumps","jumpy","junks","junta","juror","justo","kafir","kalos","kanga","kapur","kaput","karst","kashi","katha","kayak","kazoo","kebab","keels","keeps","kefir","keita","kells","kelty","kents","kerns","ketch","keyed","khadi","khair","khaki","khans","kiang","kicks","kiddy","kiley","kills","killy","kilns","kilos","kilts","kinds","kings","kinks","kinky","kiosk","kissy","kitab","kites","kiwis","knack","knave","knead","kneed","kneel","knees","knell","knelt","knick","knits","knobs","knoll","knots","knows","koala","kodak","kohls","kraft","kraut","kreis","krona","krone","kudzu","kugel","kyles","labia","laced","laces","lacks","lacto","ladle","ladys","lagan","lager","laine","laird","lairs","laity","laker","lakes","lamas","lamba","lambs","lames","lamia","lamin","lammy","lamps","lands","lanes","laney","lanky","lapel","larch","largo","larks","larva","lasso","lasts","latch","lates","latex","lathe","lauds","lavas","laver","lawns","layed","layne","lazar","leach","leads","leafs","leafy","leaks","leaky","leans","leant","leaps","leapt","ledge","leech","leeds","leeks","leery","lefts","leger","leggy","leman","lemma","lemur","lends","lento","leper","levee","levin","liana","liang","liars","libel","liber","libra","licks","liege","liens","lieve","lifer","lifes","lifts","ligne","liked","liken","likes","lilac","liles","liman","limbo","limbs","limes","limey","limos","limps","lindo","linea","lines","linga","lingo","lings","linky","lions","lippy","lisle","lists","lites","lithe","litho","liven","lives","livid","livre","llama","llano","loach","loads","loamy","loans","loath","lobed","lobes","lobos","lochs","locks","locos","locum","locus","loess","lofts","lofty","logie","lohan","loins","lolly","lomas","longa","longe","longs","looks","looms","loons","loony","loops","loopy","loots","lopes","loral","loran","loras","lords","lordy","lores","loris","lorry","loses","lotto","lough","loupe","louse","lousy","louts","loved","loves","lowly","lubed","lubes","lucid","lucre","luger","lukes","lulls","lumen","lumps","lumpy","lunge","lungs","lupus","lurch","lured","lures","lurid","lurks","lusts","lusty","lutes","lymph","lysis","lytic","macan","macao","macaw","maces","machi","macos","madly","mafic","mages","magma","mahar","maids","mails","maint","maire","maize","makes","malar","males","malic","malls","malts","malty","mamba","mambo","mamma","mammy","manas","manes","mange","mangy","manic","manis","manna","manos","manse","manta","manto","manus","mardy","mares","marge","maris","marks","marly","marts","marys","masha","masks","massa","masse","massy","masts","matai","mated","mates","matey","maths","matin","matsu","matta","matti","matzo","mauls","mauve","mavis","maxim","mayas","mazer","mazes","meads","meals","mealy","means","meats","meaty","medic","medio","meeks","meese","meets","melds","melee","meles","melon","melts","memos","mends","mensa","menus","merch","merle","mesas","mesic","meson","messe","metas","meted","metis","metra","meuse","mezzo","midge","mikes","milch","miler","miles","milks","milla","mille","mills","milos","mimed","mimes","minar","minas","mince","minds","mined","minge","minim","minks","minny","minos","minot","mints","minty","mired","mirth","mirza","miser","mises","missy","mists","misty","miter","mites","mitra","mitre","mitts","mitty","moans","moats","mocha","mocks","modal","modes","moire","moise","molar","molds","moldy","moles","molle","monad","monks","mooch","moods","moons","moors","moped","moray","morel","mores","morin","morne","morph","mosey","mossy","motes","motet","moths","motif","motte","mourn","mousy","moved","mover","moves","mowed","mower","moyen","moyle","muang","mucin","mucky","mucus","mudra","muffs","mufti","muggy","mukti","mulch","mules","mulla","mulls","mumps","munch","mungo","murky","mused","muses","mushy","musky","musty","mutch","muted","mutes","mutts","muzzy","myron","myrrh","myths","nadir","nagas","nails","named","names","nandi","nandu","nanga","nappy","nares","natal","natch","natty","navel","nawab","nazim","nazir","nears","neath","necks","negus","neigh","nervy","nests","neves","newts","nicks","nidal","nifty","nines","nippy","nisei","nitro","nitty","nixed","nizam","nobby","nobly","nodal","noddy","nodes","noirs","nomad","nomos","nonce","nooks","noose","norma","norms","nosed","noses","nosey","notes","nouns","novas","nubia","nudge","nuked","nukes","numbs","nutty","nylon","nymph","oases","oaths","obeys","obits","ocher","octet","odeon","odium","odors","offal","offed","ogres","oiled","oiler","olden","oldie","oleic","olena","oliva","ology","omens","omits","oozed","oozes","opals","opens","opine","opted","orang","oriel","ortho","otter","outdo","outed","ovals","ovary","ovate","ovens","overs","overt","ovoid","owers","owler","owned","oxbow","ozone","pacer","paces","packs","pacts","padre","paean","paged","pager","pages","pails","pains","pairs","paisa","paled","paler","pales","pally","palma","palms","palpi","palps","palsy","paned","panes","pangs","pansy","panto","panty","paolo","papal","papas","pappy","param","paras","pardo","pared","pares","paris","parka","parks","parle","parma","parse","parts","pasha","passe","pasts","pasty","pater","paths","patta","pavan","paved","paver","paves","pawed","pawns","payed","payee","payer","peaks","peaky","pears","peart","peasy","peats","peaty","peavy","pecan","pecks","pedes","peeks","peele","peels","peeps","peers","peeve","pekin","pelts","penna","penta","peons","peony","peppy","perch","perdu","peres","peril","peris","perks","perky","perle","perms","perse","pesky","pesos","pests","petal","petes","petit","petre","phage","phono","phony","phyla","picks","picky","picot","picts","piers","piety","piezo","piggy","pikes","pilar","piled","pills","pimps","pined","pines","piney","pings","pinks","pinky","pinna","pinta","pinto","pints","pious","piped","pipes","pique","pisco","pithy","pixie","plage","plaid","plait","plans","plats","playa","plays","pleas","pleat","plebs","plops","plots","plows","ploys","pluck","plugs","plumb","plume","plump","plums","plunk","plush","poach","pocky","podge","poems","poets","poise","poked","pokes","pokey","poles","polio","polis","polka","polls","polos","polyp","ponce","ponds","pooch","pools","poops","poors","poots","popes","poppa","pored","pores","porgy","porky","porta","ports","posed","poser","poses","posey","posit","posse","posts","potts","potty","pouch","pours","pouts","pouty","prams","prana","prawn","prays","preen","preps","prest","preys","pried","prima","prion","prism","prius","probs","prods","profs","prong","proto","prowl","prude","prune","pubic","pubis","pucks","pudge","pudgy","puffs","puffy","puked","pukes","pulis","pulls","pulps","pulpy","pumas","pumps","punks","punky","punta","punto","punts","pupal","purdy","puree","purer","purrs","putts","putty","pygmy","pylon","pyrex","quack","quads","quail","quant","quark","quart","quash","quays","quell","quiff","quill","quilt","quins","quint","quips","quire","quirk","quits","quoth","rabat","rabid","raced","races","racks","radii","radix","radon","rafts","raged","rager","rages","raids","rails","rains","rajah","rajas","raked","rakes","ramis","ramps","ramus","rance","rands","ranks","rants","raped","raper","rapes","rares","raspy","rater","rates","ratty","raved","ravel","raver","raves","ravin","rayed","rayon","razed","razer","reads","reals","reams","reaps","rearm","rears","rebar","rebus","rebut","recce","recon","recto","recur","recut","reddy","redid","redox","redux","reeds","reedy","reefs","reeks","reels","reeve","refit","regal","regia","reims","reina","reins","reiss","reits","relic","reman","remit","renal","renin","rents","repel","rerun","rests","retch","retry","reuse","revel","revie","revue","rhein","rhine","rials","ribes","richt","ricin","ricks","rides","riffs","rifts","rigor","riled","riles","rimes","rinds","rings","rinks","riots","ripen","riser","rises","rishi","risks","rites","ritzy","rivas","riven","rives","rivet","roach","roads","roams","roars","robed","robes","rocks","rogan","rohan","roids","roker","roles","rolls","romps","ronde","rondo","roofs","rooks","rooms","roomy","roost","roots","rooty","roped","roper","roque","rorty","roses","rosin","rotor","rouse","routh","routs","rowan","rowdy","rowed","rowen","rower","ruble","ruddy","rudge","rufus","ruins","ruled","rules","rumen","rummy","runes","rungs","runic","runny","rupee","rusts","saber","sable","sabot","sabra","sacks","sacra","sacro","sadhu","safes","sagas","sages","saggy","sahib","saiga","sails","saker","sakes","salar","salat","sales","salix","salle","salma","salta","salts","salve","salvo","samaj","saman","samba","sambo","sands","sanga","sants","sappy","saris","sassy","sated","sates","satin","satyr","saucy","sault","sauna","saute","saver","saves","savin","savor","savoy","sawed","sayed","sayer","sayid","scabs","scala","scald","scaly","scamp","scams","scans","scant","scape","scarp","scars","scion","scoff","scold","scone","scoot","scorn","scots","scour","scowl","scram","scree","scrim","scrip","scrum","scuff","scull","scuse","seals","seams","sears","seats","sebum","sects","sedge","sedum","seeds","seedy","seeks","seely","seems","seeps","seers","segue","seine","selah","sella","sells","selly","selva","semis","sence","sends","senna","sepia","sepoy","septa","serfs","serge","serif","serio","serra","servo","setae","seton","sever","sewed","sexed","shack","shags","shahi","shalt","shama","shams","shank","shard","shaul","shawl","shays","sheaf","shear","sheds","sheed","sheen","sheik","sheng","sheth","sheva","shied","shiel","shies","shill","shims","shins","ships","shirk","shish","shoal","shoes","shogi","shoji","shola","shone","shoop","shops","shorn","shots","shows","showy","shred","shree","shrew","shrub","shrug","shuck","shuns","shunt","shure","shush","shuts","shyly","sibyl","sider","sidle","sieve","sighs","sigil","signs","sikes","silks","silky","sills","silos","silty","sines","sinew","singe","sings","sinks","sinus","sired","sires","sisal","sissy","sitar","sitch","sited","sites","situs","sixer","skeen","skeet","skein","skene","skews","skids","skied","skier","skiff","skimp","skims","skink","skins","skips","skits","skunk","slabs","slade","slags","slake","slams","slant","slaps","slats","slaty","slays","sleds","sleek","sleet","slime","slims","slimy","sling","slink","slips","slits","sloan","slobs","sloop","slosh","sloth","slots","slows","slugs","slump","slums","slung","slunk","slurp","slurs","slush","sluts","slyly","smelt","smirk","smite","smits","smock","smoky","smoot","smote","smuts","smyth","snafu","snags","snape","snare","snark","snarl","snead","sneed","sneer","snell","snide","sniff","snipe","snips","snobs","snoke","snook","snoop","snore","snort","snout","snows","snubs","snuck","snuff","soaks","soaps","soapy","soars","socks","sodas","sofas","softy","soggy","soils","solas","soled","soler","soles","solis","solon","solos","somes","sonar","songs","sooth","sooty","sophy","soppy","sores","sorts","souls","soups","soupy","sours","sowed","sower","spade","spall","spams","spank","spann","spans","spars","spasm","spate","spats","spawn","speck","speer","spelt","spews","spica","spied","spiel","spiky","spilt","spina","spink","spins","spiny","spire","spiro","spits","spitz","splat","splay","spode","spoof","spook","spool","spoor","spore","spots","spout","sprat","sprig","sprit","sprue","spuds","spunk","spurn","spurs","spurt","squab","squaw","squib","squid","stabs","stade","stags","staid","stair","stale","stang","stank","stars","stave","stead","steed","steen","stela","stele","stell","stems","steno","stent","steps","stews","stich","stile","stilt","stine","stipe","stirs","stoat","stoic","stoma","stomp","stony","stoop","stops","stork","stour","stree","strix","strom","strop","strum","strut","stubs","studs","stung","stunk","stuns","stupa","sturt","stylo","suave","sucks","sucre","suede","suits","sulks","sulky","sulla","sully","sumac","supes","surah","surat","surfs","surly","sutra","swabs","swags","swain","swale","swami","swank","swans","swaps","swarm","swart","swash","swath","swats","sways","swill","swims","swire","swirl","swish","swoon","swoop","sylph","sylva","synch","syncs","synod","tabby","tabla","tabor","tache","tacit","tacks","tacky","taels","taffy","taiga","tails","taint","taker","takes","takin","talks","talky","talon","taluk","talus","tamas","tambo","tamed","tamer","tames","tammy","tanga","tangy","tania","tanka","tanks","tansy","tapas","taped","taper","tapes","tapia","tapir","taras","tardy","tarin","tarot","tarps","tarry","tarts","tasks","tater","tates","tatty","taunt","taupe","taupo","tawny","taxis","taxon","teams","tears","teary","teats","techs","techy","teems","teeny","tells","temps","tempt","tench","tends","tenet","tengu","tenon","tenor","tents","tepee","tepid","terms","terns","terps","terse","testa","tests","testy","tetra","texts","thana","thane","thaws","thema","thems","therm","theta","thine","thins","thiol","thole","thong","thorp","throb","throu","thrum","thuds","thugs","thump","thyme","tiara","tibia","ticks","ticky","tiddy","tides","tiers","tikka","tilde","tiled","tiles","tills","tilly","tilts","timid","timon","timor","tinea","tines","tinge","tings","tinny","tints","tippy","tipsy","tires","titer","tithe","titty","tizzy","toads","toady","toddy","toils","tolls","tombs","tomes","tonal","toner","tones","tonga","tongs","tonic","tonks","tonys","tools","toons","toots","topaz","topos","toque","torah","torii","toros","torso","torta","torts","torus","totem","totes","totty","tours","touts","tovar","towed","towns","toxin","toyed","tozer","tramp","trams","trant","trawl","trays","trees","treks","tress","triad","trice","trier","trike","trill","trims","trine","trios","tripe","trips","trist","trite","tromp","trope","troth","trots","trove","truer","truss","tryed","tryst","tsars","tubal","tubby","tubed","tuber","tubes","tucks","tufts","tulip","tulle","tulsi","tummy","tunas","tuner","tunes","tunic","turco","turds","turks","tusks","tutti","tutus","twain","twang","twats","tweak","tweed","tween","twerp","twigs","twill","twine","twink","twins","twirl","twits","twixt","tykes","typed","types","typos","tyres","udder","ulcer","ulema","ulnar","umber","umbra","unbox","uncut","undid","undue","unify","units","unlit","unmet","unsee","untie","unwed","upend","urals","urged","urges","users","usted","usurp","usury","uvula","vagal","vagus","vajra","vales","valet","valls","valor","vamps","vanes","vapid","vardy","varna","varus","varys","vases","veers","veils","veins","veiny","velar","venal","vents","verbs","verso","verts","verve","vests","vetch","veuve","vexed","vials","vicar","vices","vidya","views","vigil","vigor","vilas","ville","viner","vines","vinny","viper","vireo","vires","visas","visor","vivax","vives","vixen","voids","voile","voles","volts","voted","votes","vouch","vowed","vowel","vulva","vying","wacky","waded","wades","wafer","wafts","waged","wager","wahoo","waifs","wails","waits","waive","waked","waken","waker","wales","walks","walls","waltz","wands","waned","wanes","wants","wards","wares","warms","warns","warps","warts","warty","washy","wasps","watts","waugh","waver","waves","waxed","weald","wears","webby","weeds","weedy","weeks","weeny","weeps","weepy","weirs","welds","wells","welly","welts","wench","wests","whack","whare","wheal","whelp","whiff","whigs","whims","whine","whiny","whips","whirl","whish","whisk","whist","whoop","whorl","wicks","widen","wides","wield","wifes","wigan","wight","wilds","wiles","wilks","wills","wilts","wimps","wince","winch","winds","wined","winer","wines","wings","winks","wiped","wiper","wipes","wires","wised","wisps","wispy","withe","wives","wolfs","wombs","wonga","wonky","woods","wooed","wools","woozy","words","wordy","worms","wormy","wowed","wrack","wraps","wreak","wrens","wrest","wring","writs","wroth","wrung","wryly","xenia","xenon","xylem","yanks","yards","yarns","yates","yawns","yeahs","yearn","years","yeats","yells","yelps","yerba","yeses","yodel","yogis","yoked","yokes","yolks","yorks","youse","youve","yucca","yucky","yurts","zaman","zante","zebra","zeros","zesty","zetas","zippy","zloty","zonal","zoned","zones","zooms","zorro","zowie"]}};
+const SETS={};for(const L of [3,4,5]){SETS[L]=new Set(WORDS[L].c.concat(WORDS[L].v))}
+
+const ICON={
+crown:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10H5L3 8z"/><rect x="5" y="19" width="14" height="2.2" rx="1"/></svg>',
+tango:'<svg viewBox="0 0 24 24"><circle cx="8" cy="12" r="5" fill="#ffb81c"/><path d="M19.5 7.5a5.2 5.2 0 1 0 0 9 4.2 4.2 0 1 1 0-9z" fill="currentColor"/></svg>',
+zip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14v7H5v7h14"/></svg>',
+ladder:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 3v18M17 3v18M7 7h10M7 12h10M7 17h10"/></svg>',
+pin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>'};
+const SUN='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#ffb81c" stroke="#e08a00" stroke-width="1.5"/></svg>';
+const MOON='<svg viewBox="0 0 24 24"><path d="M15.5 3.2A9.3 9.3 0 1 0 20.8 16 7.4 7.4 0 0 1 15.5 3.2z" fill="var(--moon)"/></svg>';
+const CROWN='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.5 8l5 4.2L12 4.5l4.5 7.7 5-4.2-2.2 10.3H4.7L2.5 8z"/><rect x="4.7" y="19.2" width="14.6" height="2.4" rx="1"/></svg>';
+const TYPES=[
+{id:'crown',name:'Crown grid',rules:'<p>Place one crown in every row, every column and every colored region. No two crowns may touch, not even at a corner.</p><p>Tap a cell once to mark it with a dot, twice for a crown, and again to clear it. Drag across empty cells to dot several at once.</p>'},
+{id:'tango',name:'Sun and moon',rules:'<p>Fill every cell with a sun or a moon. Each row and column has as many suns as moons, and no more than two of the same kind sit next to each other in a line.</p><p>An = between two cells means they match, and an × means they differ. Tap a cell to cycle sun, moon, empty.</p>'},
+{id:'zip',name:'Path trace',rules:'<p>Draw one path that starts at 1, passes through every cell exactly once, and reaches the numbers in order, ending on the highest one.</p><p>Drag from 1 to draw. Drag back over the path to erase, or tap any cell of the path to cut it there.</p>'},
+{id:'ladder',name:'Word ladder',rules:'<p>Get from the top word to the bottom word by changing one letter at a time. Every step has to be a real word.</p><p>Type each new word and press Add. The shortest possible number of changes is shown, so you can try to match it.</p>'},
+{id:'pin',name:'Category guess',rules:'<p>Five words share a category. You start with one word and each wrong guess shows the next, easier one. Guess the category in as few words as you can.</p><p>Short answers work best, like "trees" or "words before ball". If your guess meant the same thing but didn\'t match, tap "I meant that".</p>'}];
+const LEVELS=['easy','medium','hard'];
+const SIZE={crown:{easy:6,medium:8,hard:9},tango:{easy:6,medium:6,hard:8},zip:{easy:5,medium:6,hard:7}};
+const HINT_PEN=10;
+
+const KEY='puzzlebox.v1';
+let S;
+const fresh=()=>({v:1,tab:'crown',lvl:{crown:'easy',tango:'easy',zip:'easy',ladder:'easy',pin:'easy'},g:{},best:{},solved:{},seen:[]});
+const hist={};
+const $=id=>document.getElementById(id);
+const fmt=s=>{s=Math.floor(s);const m=Math.floor(s/60);return m+':'+String(s%60).padStart(2,'0')};
+const skip=(k,v)=>(k==='chk'||k==='_drag')?undefined:v;const plain=()=>JSON.parse(JSON.stringify(S,skip));
+let saveT=0;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S,skip))}catch(e){}},300)}
+const key=()=>S.tab+'-'+S.lvl[S.tab];
+const cur=()=>S.g[key()];
+
+function make(type,level){
+  const r=rngFrom((Math.random()*4294967296)>>>0);
+  if(type==='crown'){let p;while(!(p=genCrown(SIZE.crown[level],r)));return{p,u:new Array(p.n*p.n).fill(0),t:0,done:0,h:0}}
+  if(type==='tango'){const p=genTango(SIZE.tango[level],level,r);const u=new Array(p.n*p.n).fill(-1);for(const k in p.giv)u[k]=p.giv[k];return{p,u,t:0,done:0,h:0}}
+  if(type==='zip'){let p;while(!(p=genZip(SIZE.zip[level],level,r)));const s=p.path[0];return{p,u:[s],t:0,done:0,h:0}}
+  if(type==='ladder'){let p;while(!(p=genLadder(WORDS,level,r)));return{p,u:[],t:0,done:0,h:0}}
+  if(type==='pin'){const d={easy:1,medium:2,hard:3}[level];let pool=CATS.map((c,i)=>i).filter(i=>CATS[i].d===d);
+    let left=pool.filter(i=>!S.seen.includes(i));if(!left.length){S.seen=S.seen.filter(i=>CATS[i].d!==d);left=pool}
+    const i=left[Math.floor(r()*left.length)];S.seen.push(i);return{p:{i},u:{miss:[],shown:1,meant:0},t:0,done:0,h:0}}
+}
+function ensure(){if(!cur())S.g[key()]=make(S.tab,S.lvl[S.tab])}
+
+/* ---------- shared ---------- */
+function msg(t,cls){const m=$('msg');m.textContent=t||'';m.className=cls||''}
+function push(g){(hist[key()]=hist[key()]||[]).push(JSON.stringify(g.u))}
+function finish(g,how){
+  if(g.done)return;g.done=how;
+  if(how===1){const k=key();const t=g.t+g.h*HINT_PEN;S.solved[k]=(S.solved[k]||0)+1;
+    const prev=S.best[k];if(prev==null||t<prev){S.best[k]=t;msg('Solved in '+fmt(t)+(g.h?' (with hints)':'')+'. New best!','win')}else msg('Solved in '+fmt(t)+(g.h?' (with hints)':'')+'.','win');
+    const b=document.querySelector('#board>*');if(b){b.classList.remove('win-pop');void b.offsetWidth;b.classList.add('win-pop')}}
+  else msg('Here is the answer. Tap New puzzle for another.','');
+  save();clock();stats();
+}
+function clock(){const g=cur();$('time').textContent=g?fmt(g.t+g.h*HINT_PEN):'0:00';const b=S.best[key()];$('best').textContent=b!=null?'Best '+fmt(b):'No best time yet'}
+function stats(){$('stats').innerHTML=TYPES.map(t=>{const n=LEVELS.reduce((a,l)=>a+(S.solved[t.id+'-'+l]||0),0);return '<span>'+t.name+': '+n+' solved</span>'}).join('')}
+
+/* ---------- crown grid ---------- */
+const PAL=['#ffb3a7','#ffd88a','#b8e6a0','#9fd8f2','#d3b8f5','#ffc2e2','#c9c9b4','#8fe0cf','#f7a96b','#b1c3ff'];
+function crownBad(g){
+  const {n,reg}=g.p,u=g.u,bad=new Set(),cs=[];for(let i=0;i<n*n;i++)if(u[i]===2)cs.push(i);
+  for(let a=0;a<cs.length;a++)for(let b=a+1;b<cs.length;b++){const x=cs[a],y=cs[b],rx=Math.floor(x/n),cx=x%n,ry=Math.floor(y/n),cy=y%n;
+    if(rx===ry||cx===cy||reg[x]===reg[y]||(Math.abs(rx-ry)<2&&Math.abs(cx-cy)<2)){bad.add(x);bad.add(y)}}
+  return{bad,cs}
+}
+function drawCrown(g){
+  const {n,reg}=g.p,b=$('board');
+  const {bad}=crownBad(g);const wrong=g.chk||new Set();
+  b.innerHTML='<div class="board cr" id="grid" style="grid-template-columns:repeat('+n+',1fr)">'+g.u.map((v,i)=>{
+    const r=Math.floor(i/n),c=i%n,T='3px solid #1d1a2b',t='.5px solid rgba(29,26,43,.18)';
+    const st='background:'+PAL[reg[i]]+';border-top:'+(r>0&&reg[i-n]!==reg[i]?T:t)+';border-left:'+(c>0&&reg[i-1]!==reg[i]?T:t)+';border-bottom:'+(r<n-1&&reg[i+n]!==reg[i]?T:t)+';border-right:'+(c<n-1&&reg[i+1]!==reg[i]?T:t);
+    return '<div class="cell'+(v===1?' x':'')+(bad.has(i)?' bad':'')+(wrong.has(i)?' wrong':'')+'" data-i="'+i+'" style="'+st+'">'+(v===2?CROWN:'')+'</div>'}).join('')+'</div>';
+  bindGrid(g);
+}
+function crownCheckWin(g){const {n,sol}=g.p;const {bad,cs}=crownBad(g);if(cs.length===n&&!bad.size)finish(g,1)}
+
+/* ---------- sun and moon ---------- */
+function tangoBad(g){
+  const {n,edges}=g.p,u=g.u,bad=new Set(),be=new Set(),h=n/2;
+  for(let line=0;line<n;line++)for(const dir of [0,1]){
+    const idx=[...Array(n).keys()].map(k=>dir?k*n+line:line*n+k);
+    for(const v of [0,1]){const cnt=idx.filter(i=>u[i]===v).length;if(cnt>h)idx.forEach(i=>{if(u[i]===v)bad.add(i)})}
+    for(let k=2;k<n;k++){const a=u[idx[k-2]],b=u[idx[k-1]],c=u[idx[k]];if(a>=0&&a===b&&b===c){bad.add(idx[k-2]);bad.add(idx[k-1]);bad.add(idx[k])}}
+  }
+  edges.forEach(([a,b,t],k)=>{if(u[a]<0||u[b]<0)return;if((t==='='&&u[a]!==u[b])||(t==='x'&&u[a]===u[b])){be.add(k);bad.add(a);bad.add(b)}});
+  return{bad,be}
+}
+function drawTango(g){
+  const {n,giv,edges}=g.p,b=$('board');const {bad,be}=tangoBad(g);const wrong=g.chk||new Set();
+  b.innerHTML='<div class="board tg" id="grid" style="grid-template-columns:repeat('+n+',1fr)">'+g.u.map((v,i)=>
+    '<div class="cell'+(i in giv?' given':'')+(bad.has(i)?' bad':'')+(wrong.has(i)?' wrong':'')+'" data-i="'+i+'">'+(v===0?SUN:v===1?MOON:'')+'</div>').join('')+
+    edges.map(([a,bb,t],k)=>{const r=Math.floor(a/n),c=a%n,hor=bb===a+1;const x=hor?(c+1)/n*100:(c+.5)/n*100,y=hor?(r+.5)/n*100:(r+1)/n*100;
+      return '<div class="mark'+(be.has(k)?' bad':'')+'" style="left:'+x+'%;top:'+y+'%">'+(t==='='?'=':'×')+'</div>'}).join('')+'</div>';
+  bindGrid(g);
+}
+function tangoCheckWin(g){if(g.u.every(v=>v>=0)&&!tangoBad(g).bad.size)finish(g,1)}
+
+/* grid input shared by crown and tango */
+const bindOn=(el,h)=>{for(const k in h)el.addEventListener(k,h[k])};
+function bindGrid(g){
+  const grid=$('grid'),H={};let down=null,moved=false;
+  const cellAt=e=>{const el=(document.elementFromPoint&&document.elementFromPoint(e.clientX,e.clientY))||e.target;return el&&el.closest&&el.closest('#grid .cell')};
+  H.pointerdown=e=>{if(g.done)return;const c=cellAt(e);if(!c)return;down=+c.dataset.i;moved=false;try{grid.setPointerCapture(e.pointerId)}catch(_){}
+    if(S.tab==='crown'&&g.u[down]===0){g._drag=1}else g._drag=0};
+  H.pointermove=e=>{if(down==null||S.tab!=='crown'||!g._drag)return;const c=cellAt(e);if(!c)return;const i=+c.dataset.i;
+    if(i!==down&&!moved){push(g);moved=true;g.u[down]=1}
+    if(moved&&g.u[i]===0){g.u[i]=1;c.classList.add('x')}};
+  H.pointerup=e=>{if(down==null)return;const i=down;down=null;
+    if(moved){g.chk=null;save();drawCrown(g);return}
+    if(S.tab==='crown'){push(g);g.u[i]=(g.u[i]+1)%3;g.chk=null;drawCrown(g);crownCheckWin(g)}
+    else{if(i in g.p.giv)return;push(g);g.u[i]=g.u[i]===-1?0:g.u[i]===0?1:-1;g.chk=null;drawTango(g);tangoCheckWin(g)}
+    save()};
+  H.pointercancel=()=>{down=null};bindOn(grid,H);
+}
+
+/* ---------- path trace ---------- */
+function drawZip(g){
+  const {n,nums}=g.p,b=$('board');
+  b.innerHTML='<div class="board zp" id="grid" style="grid-template-columns:repeat('+n+',1fr)">'+
+    [...Array(n*n).keys()].map(i=>'<div class="cell" data-i="'+i+'">'+(nums[i]?'<span class="num">'+nums[i]+'</span>':'')+'</div>').join('')+
+    '<svg class="line" viewBox="0 0 '+n+' '+n+'" preserveAspectRatio="none"><polyline id="zl" fill="none" stroke="var(--acc)" stroke-width=".34" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/><circle id="zc" r=".22" fill="var(--acc)"/></svg></div>';
+  bindZip(g);paintZip(g);
+}
+function paintZip(g){
+  const n=g.p.n,on=new Set(g.u),cells=$('grid').children;
+  for(let i=0;i<n*n;i++){cells[i].classList.toggle('on',on.has(i));cells[i].classList.toggle('wrong',g.chk===i)}
+  $('zl').setAttribute('points',g.u.map(i=>((i%n)+.5)+','+(Math.floor(i/n)+.5)).join(' '));
+  const h=g.u[g.u.length-1];$('zc').setAttribute('cx',(h%n)+.5);$('zc').setAttribute('cy',Math.floor(h/n)+.5);
+}
+function zipAdj(n,a,b){return Math.abs(a-b)===n||(Math.abs(a-b)===1&&Math.floor(a/n)===Math.floor(b/n))}
+function zipStep(g,i){
+  const n=g.p.n,u=g.u,last=u[u.length-1];
+  if(i===last)return false;
+  if(u.length>1&&i===u[u.length-2]){u.pop();return true}
+  const at=u.indexOf(i);if(at>=0)return false;
+  if(zipAdj(n,last,i)){u.push(i);return true}
+  // straight-line jump through free cells
+  const lr=Math.floor(last/n),lc=last%n,r=Math.floor(i/n),c=i%n;
+  if(lr===r||lc===c){const st=lr===r?(c>lc?1:-1):(r>lr?n:-n);const seq=[];for(let x=last+st;;x+=st){if(u.includes(x))return false;seq.push(x);if(x===i)break}u.push(...seq);return true}
+  return false;
+}
+function bindZip(g){
+  const grid=$('grid'),H={};let active=false,startLen=0;
+  const cellFrom=e=>{const R=grid.getBoundingClientRect(),n=g.p.n;const c=Math.floor((e.clientX-R.left)/R.width*n),r=Math.floor((e.clientY-R.top)/R.height*n);if(c<0||r<0||c>=n||r>=n)return -1;return r*n+c};
+  H.pointerdown=e=>{if(g.done)return;const i=cellFrom(e);if(i<0)return;try{grid.setPointerCapture(e.pointerId)}catch(_){}
+    push(g);g.chk=null;active=true;const at=g.u.indexOf(i);
+    if(at>=0){g.u.length=at+1}else if(!zipStep(g,i)){msg('Start from the end of your path, or from 1.','')}
+    paintZip(g)};
+  H.pointermove=e=>{if(!active)return;const i=cellFrom(e);if(i<0)return;if(zipStep(g,i))paintZip(g)};
+  const up=()=>{if(!active)return;active=false;save();zipCheckWin(g)};
+  H.pointerup=up;H.pointercancel=up;bindOn(grid,H);
+}
+function zipCheckWin(g){
+  const {n,nums}=g.p,u=g.u;if(u.length!==n*n)return;
+  let k=1;for(const i of u)if(nums[i]){if(nums[i]!==k){msg('Every cell is covered, but the numbers are out of order.','err');return}k++}
+  finish(g,1);
+}
+
+/* ---------- word ladder ---------- */
+function diff1(a,b){if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)if(a[i]!==b[i]&&++d>1)return false;return d===1}
+const tiles=(w,cls,prev)=>'<div class="rung '+(cls||'')+'">'+[...w].map((ch,i)=>'<span'+(prev&&prev[i]!==ch?' class="ch"':'')+'>'+ch+'</span>').join('')+'</div>';
+function drawLadder(g){
+  const p=g.p,b=$('board');const words=[p.start,...g.u];
+  const last=words[words.length-1];const fin=g.done&&g.u[g.u.length-1]===p.end;
+  let h='<div class="ld">'+tiles(p.start,'start');
+  g.u.forEach((w,k)=>{if(w===p.end&&k===g.u.length-1)return;h+=tiles(w,'',words[k])});
+  if(!g.done)h+='<form class="entry" id="lf"><input id="lw" maxlength="'+p.len+'" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Next word" placeholder="next word"><button>Add</button></form>';
+  else if(!fin)h+='<div class="rung gap">…</div>';
+  h+=tiles(p.end,'end',fin?words[words.length-2]:null)+'<div class="ldinfo">Shortest: '+p.best+' changes'+(g.u.length?' · You so far: '+g.u.length:'')+'</div></div>';
+  b.innerHTML=h;
+  const f=$('lf');if(f){f.onsubmit=e=>{e.preventDefault();ladderAdd(g,$('lw').value.trim().toLowerCase())};}
+}
+function ladderAdd(g,w){
+  const p=g.p,words=[p.start,...g.u],last=words[words.length-1];
+  if(w.length!==p.len)return msg('Use a '+p.len+'-letter word.','err');
+  if(!/^[a-z]+$/.test(w))return msg('Letters only, please.','err');
+  if(!diff1(last,w))return msg('Change exactly one letter of "'+last+'".','err');
+  if(words.includes(w))return msg('You already used "'+w+'".','err');
+  if(w!==p.end&&!SETS[p.len].has(w))return msg('"'+w+'" isn\'t in the word list.','err');
+  push(g);g.u.push(w);msg('');
+  if(w!==p.end&&diff1(w,p.end))g.u.push(p.end);
+  if(g.u[g.u.length-1]===p.end){const steps=g.u.length;drawLadder(g);finish(g,1);if(steps===p.best)msg($('msg').textContent+' Shortest possible!','win');else msg($('msg').textContent+' Shortest was '+p.best+'.','win');drawLadder(g)}
+  else{drawLadder(g);const i=$('lw');if(i)i.focus()}
+  save();
+}
+let LG={};
+function ladderGraph(L){if(!LG[L])LG[L]=buildGraph([...SETS[L]]);return LG[L]}
+function ladderNext(g){
+  const p=g.p,last=[p.start,...g.u].slice(-1)[0];
+  const ok=(w)=>!g.u.includes(w)&&w!==p.start;
+  // prefer common graph
+  for(const G of [WORDS._g?.[p.len+'c']||buildGraph(WORDS[p.len].c),ladderGraph(p.len)]){
+    if(!G.has(last))continue;const {d,par}=bfs(G,last);if(!d.has(p.end))continue;
+    let x=p.end;while(par.get(x)!==last)x=par.get(x);if(ok(x))return x}
+  return null;
+}
+
+/* ---------- category guess ---------- */
+const stem=w=>w.endsWith('ies')&&w.length>4?w.slice(0,-3)+'y':(w.endsWith('s')&&!w.endsWith('ss')&&w.length>3?w.slice(0,-1):w);
+const toks=s=>s.toLowerCase().replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(Boolean).map(stem);
+function lev(a,b){const m=a.length,n=b.length,d=[...Array(n+1).keys()];for(let i=1;i<=m;i++){let pr=d[0];d[0]=i;for(let j=1;j<=n;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,pr+(a[i-1]===b[j-1]?0:1));pr=t}}return d[n]}
+function pinMatch(cat,guess){
+  const T=toks(guess);if(!T.length)return false;
+  const hit=w=>{w=stem(w);return T.some(t=>t===w||(w.length>=5&&lev(t,w)<=(w.length>=8?2:1)))};
+  if(cat.k.some(alt=>alt.every(hit)))return true;
+  const A=toks(cat.a).filter(x=>!['thing','with','that','are','of','the','a','an','word','can','be','you','get','each','other','to','go'].includes(x));
+  return A.length>0&&A.every(hit);
+}
+function drawPin(g){
+  const cat=CATS[g.p.i],u=g.u,b=$('board');
+  let h='<div class="pp">';
+  const all=g.done;
+  cat.c.forEach((c,k)=>{h+=(k<u.shown||all)?'<div class="clue"><i>'+(k+1)+'</i>'+c+'</div>':'<div class="clue hide"><i>'+(k+1)+'</i>Hidden word</div>'});
+  if(g.done)h+='<div class="answer">'+cat.a+'</div>';
+  else{h+='<form id="pf"><input id="pg" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" aria-label="Your guess" placeholder="What connects them?"><button>Guess</button></form>';
+    if(u.miss.length)h+='<div class="guesses">'+u.miss.map(m=>'<span></span>').join('')+'</div><div><button class="linkbtn" id="meant" type="button">I meant that</button></div>';}
+  h+='</div>';b.innerHTML=h;
+  b.querySelectorAll('.guesses span').forEach((s,k)=>s.textContent=u.miss[k]);
+  const f=$('pf');if(f)f.onsubmit=e=>{e.preventDefault();pinGuess(g,$('pg').value.trim())};
+  const m=$('meant');if(m)m.onclick=()=>{u.meant=1;pinWin(g)};
+}
+function pinWin(g){const u=g.u;drawPin(Object.assign(g,{}));finish(g,1);msg('Got it with '+Math.min(u.shown,5)+' of 5 words in '+$('msg').textContent.replace(/^Solved in /,''),'win');drawPin(g)}
+function pinGuess(g,s){
+  if(!s)return;const cat=CATS[g.p.i],u=g.u;
+  if(pinMatch(cat,s)){pinWin(g);save();return}
+  push(g);u.miss.push(s);
+  if(u.shown<5){u.shown++;msg('Not quite. Here is another word.','err')}
+  else{drawPin(g);finish(g,2);msg('Out of words. The answer was "'+cat.a+'".','');drawPin(g);save();return}
+  drawPin(g);const i=$('pg');if(i)i.focus();save();
+}
+
+/* ---------- controls ---------- */
+const DRAW={crown:drawCrown,tango:drawTango,zip:drawZip,ladder:drawLadder,pin:drawPin};
+function render(){
+  ensure();const g=cur(),t=S.tab;
+  $('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
+  $('levels').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===S.lvl[t]));
+  $('rules').innerHTML=TYPES.find(x=>x.id===t).rules;
+  $('b-check').hidden=t==='ladder'||t==='pin';$('b-clear').hidden=t==='pin';
+  $('b-reveal').textContent=t==='pin'&&!g.done&&g.u.shown<5?'Show a word':'Reveal';
+  msg(g.done===1?'Solved. Tap New puzzle for another.':g.done===2?'Answer shown. Tap New puzzle for another.':'',g.done===1?'win':'');
+  DRAW[t](g);clock();
+}
+function act(name){
+  const g=cur(),t=S.tab;if(!g)return;
+  if(name==='new'){msg('Making a puzzle…');setTimeout(()=>{S.g[key()]=make(t,S.lvl[t]);hist[key()]=[];save();render()},30);return}
+  if(g.done&&name!=='new')return;
+  if(name==='undo'){const h=hist[key()];if(!h||!h.length)return msg('Nothing to undo.');g.u=JSON.parse(h.pop());g.chk=null;DRAW[t](g);save();return}
+  if(name==='clear'){push(g);g.chk=null;if(t==='crown')g.u.fill(0);if(t==='tango')g.u=g.u.map((v,i)=>i in g.p.giv?v:-1);if(t==='zip')g.u=[g.p.path[0]];if(t==='ladder')g.u=[];DRAW[t](g);msg('');save();return}
+  if(name==='check'){
+    if(t==='crown'){const w=new Set();g.u.forEach((v,i)=>{if(v===2&&g.p.sol[Math.floor(i/g.p.n)]!==i%g.p.n)w.add(i)});g.chk=w;drawCrown(g);msg(w.size?w.size+' crown'+(w.size>1?'s are':' is')+' in the wrong place.':'No mistakes so far.',w.size?'err':'')}
+    if(t==='tango'){const w=new Set();g.u.forEach((v,i)=>{if(v>=0&&v!==g.p.sol[i])w.add(i)});g.chk=w;drawTango(g);msg(w.size?w.size+' cell'+(w.size>1?'s are':' is')+' wrong.':'No mistakes so far.',w.size?'err':'')}
+    if(t==='zip'){const p=g.p.path;let k=0;while(k<g.u.length&&g.u[k]===p[k])k++;if(k<g.u.length){g.chk=g.u[k];drawZip(g);msg('The path goes wrong at the marked cell.','err')}else msg('No mistakes so far.')}
+    return}
+  if(name==='hint'){
+    push(g);g.chk=null;
+    if(t==='crown'){const {n,sol}=g.p;g.u.forEach((v,i)=>{if(v===2&&sol[Math.floor(i/n)]!==i%n)g.u[i]=0});const rows=[...Array(n).keys()].filter(r=>g.u[r*n+sol[r]]!==2);if(!rows.length)return;const r=rows[Math.floor(Math.random()*rows.length)];g.u[r*n+sol[r]]=2;g.h++;drawCrown(g);msg('Placed a crown for you (+'+HINT_PEN+'s).');crownCheckWin(g)}
+    if(t==='tango'){const c=g.u.map((v,i)=>i).filter(i=>g.u[i]!==g.p.sol[i]);if(!c.length)return;const i=c[Math.floor(Math.random()*c.length)];g.u[i]=g.p.sol[i];g.h++;drawTango(g);msg('Filled one cell (+'+HINT_PEN+'s).');tangoCheckWin(g)}
+    if(t==='zip'){const p=g.p.path;let k=0;while(k<g.u.length&&g.u[k]===p[k])k++;let e=k+1;while(e<p.length&&e<k+4&&!g.p.nums[p[e-1]])e++;g.u=p.slice(0,Math.max(e,k+1));g.h++;drawZip(g);msg('Extended your path (+'+HINT_PEN+'s).');zipCheckWin(g)}
+    if(t==='ladder'){const x=ladderNext(g);if(!x){hist[key()].pop();return msg('Try undoing a step first.')}g.h++;msg('Next word: '+x.toUpperCase()+' (+'+HINT_PEN+'s)');ladderAdd(g,x);hist[key()].pop()}
+    if(t==='pin'){const kw=CATS[g.p.i].k[0][0];g.h++;msg('The key word starts with "'+kw[0].toUpperCase()+'" and has '+kw.length+' letter'+(kw.length>1?'s':'')+' (+'+HINT_PEN+'s).')}
+    clock();save();return}
+  if(name==='reveal'){
+    if(t==='pin'&&g.u.shown<5){push(g);g.u.shown++;g.u.miss.push('(skipped)');drawPin(g);render();save();return}
+    g.chk=null;
+    if(t==='crown'){g.u=g.u.map((v,i)=>g.p.sol[Math.floor(i/g.p.n)]===i%g.p.n?2:0)}
+    if(t==='tango')g.u=g.p.sol.slice();
+    if(t==='zip')g.u=g.p.path.slice();
+    if(t==='ladder')g.u=g.p.sol.slice(1);
+    DRAW[t](g);finish(g,2);DRAW[t](g);save();return}
+}
+
+/* ---------- timer ---------- */
+let lastTick=performance.now(),ticks=0;
+setInterval(()=>{const now=performance.now(),dt=(now-lastTick)/1000;lastTick=now;if(document.hidden||!S)return;const g=cur();if(!g||g.done)return;g.t+=Math.min(dt,2);clock();if(++ticks%10===0)save()},500);
+
+/* ---------- boot ---------- */
+function start(data){
+  let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  S=(data&&data.v)?data:(saved&&saved.v?saved:fresh());
+  for(const k in S.g){const g=S.g[k];delete g.chk;if(g.p&&g.p.nums&&typeof g.p.nums==='object'){const m={};for(const x in g.p.nums)m[x]=g.p.nums[x];g.p.nums=m}}
+  $('tabs').innerHTML=TYPES.map(t=>'<button role="tab" id="tab-'+t.id+'" data-t="'+t.id+'">'+ICON[t.id]+'<span>'+t.name+'</span></button>').join('');
+  $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.tab=b.dataset.t;save();render();b.scrollIntoView?.({inline:'nearest',block:'nearest'})};
+  $('levels').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.lvl[S.tab]=b.dataset.l;save();render()};
+  for(const n of ['undo','clear','check','hint','reveal','new'])$('b-'+n).onclick=()=>act(n);
+  stats();render();
+  window.claude?.hot?.snapshot?.(plain);
+}
+if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
