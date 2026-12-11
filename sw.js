@@ -1,6 +1,6 @@
 // Offline support: keeps the page and its files on the device.
 // Change VERSION whenever any file changes, so phones pick up the update.
-const VERSION = 'puzzlebox-v2';
+const VERSION = 'puzzlebox-v3';
 const FONT_CACHE = 'puzzlebox-fonts';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './favicon-32.png'];
 

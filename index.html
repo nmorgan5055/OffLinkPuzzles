@@ -59,10 +59,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 .stats span{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14px}
 /* boards */
 .board{position:relative;width:min(100%,520px);margin:0 auto;aspect-ratio:1;display:grid;user-select:none;-webkit-user-select:none;touch-action:none;border-radius:12px;overflow:hidden;border:3px solid var(--ink)}
-.cell{position:relative;display:grid;place-items:center;background:var(--cell);border:.5px solid color-mix(in srgb,var(--ink) 18%,transparent);cursor:pointer}
-.cell svg{width:62%;height:62%;pointer-events:none}
+.cell{position:relative;display:grid;place-items:center;overflow:hidden;min-width:0;min-height:0;background:var(--cell);border:.5px solid color-mix(in srgb,var(--ink) 18%,transparent);cursor:pointer}
+.cell svg{position:absolute;left:19%;top:19%;width:62%;height:62%;pointer-events:none}
 .cr .cell{color:#1d1a2b}
-.cr .cell.x::after{content:"";width:22%;height:22%;background:linear-gradient(45deg,transparent 42%,currentColor 42% 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,currentColor 42% 58%,transparent 58%);opacity:.55}
+.cr .cell.x::after{content:"";position:absolute;left:39%;top:39%;width:22%;height:22%;background:linear-gradient(45deg,transparent 42%,currentColor 42% 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,currentColor 42% 58%,transparent 58%);opacity:.55}
 .cr .cell.bad svg{color:var(--bad)}
 .cr .cell.bad{box-shadow:inset 0 0 0 3px var(--bad)}
 .cr .cell.wrong{box-shadow:inset 0 0 0 3px var(--bad)}
@@ -74,7 +74,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 .zp .cell{cursor:crosshair}
 .zp .cell.on{background:color-mix(in srgb,var(--acc) 16%,var(--cell))}
 .zp svg.line{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
-.zp .num{position:relative;z-index:2;width:62%;height:62%;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:600 clamp(15px,4.5vw,24px)/1 Fredoka,sans-serif}
+.zp .num{position:absolute;left:19%;top:19%;z-index:2;width:62%;height:62%;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:600 clamp(15px,4.5vw,24px)/1 Fredoka,sans-serif}
 .zp .cell.wrong .num{background:var(--bad);color:#fff}
 /* ladder */
 .ld{width:min(100%,440px);margin:0 auto;display:grid;gap:8px}
@@ -569,7 +569,7 @@ function crownBad(g){
 function drawCrown(g){
   const {n,reg}=g.p,b=$('board');
   const {bad}=crownBad(g);const wrong=g.chk||new Set();
-  b.innerHTML='<div class="board cr" id="grid" style="grid-template-columns:repeat('+n+',1fr)">'+g.u.map((v,i)=>{
+  b.innerHTML='<div class="board cr" id="grid" style="grid-template-columns:repeat('+n+',minmax(0,1fr));grid-template-rows:repeat('+n+',minmax(0,1fr))">'+g.u.map((v,i)=>{
     const r=Math.floor(i/n),c=i%n,T='3px solid #1d1a2b',t='.5px solid rgba(29,26,43,.18)';
     const st='background:'+PAL[reg[i]]+';border-top:'+(r>0&&reg[i-n]!==reg[i]?T:t)+';border-left:'+(c>0&&reg[i-1]!==reg[i]?T:t)+';border-bottom:'+(r<n-1&&reg[i+n]!==reg[i]?T:t)+';border-right:'+(c<n-1&&reg[i+1]!==reg[i]?T:t);
     return '<div class="cell'+(v===1?' x':'')+(bad.has(i)?' bad':'')+(wrong.has(i)?' wrong':'')+'" data-i="'+i+'" style="'+st+'">'+(v===2?CROWN:'')+'</div>'}).join('')+'</div>';
@@ -590,7 +590,7 @@ function tangoBad(g){
 }
 function drawTango(g){
   const {n,giv,edges}=g.p,b=$('board');const {bad,be}=tangoBad(g);const wrong=g.chk||new Set();
-  b.innerHTML='<div class="board tg" id="grid" style="grid-template-columns:repeat('+n+',1fr)">'+g.u.map((v,i)=>
+  b.innerHTML='<div class="board tg" id="grid" style="grid-template-columns:repeat('+n+',minmax(0,1fr));grid-template-rows:repeat('+n+',minmax(0,1fr))">'+g.u.map((v,i)=>
     '<div class="cell'+(i in giv?' given':'')+(bad.has(i)?' bad':'')+(wrong.has(i)?' wrong':'')+'" data-i="'+i+'">'+(v===0?SUN:v===1?MOON:'')+'</div>').join('')+
     edges.map(([a,bb,t],k)=>{const r=Math.floor(a/n),c=a%n,hor=bb===a+1;const x=hor?(c+1)/n*100:(c+.5)/n*100,y=hor?(r+.5)/n*100:(r+1)/n*100;
       return '<div class="mark'+(be.has(k)?' bad':'')+'" style="left:'+x+'%;top:'+y+'%">'+(t==='='?'=':'×')+'</div>'}).join('')+'</div>';
@@ -619,7 +619,7 @@ function bindGrid(g){
 /* ---------- path trace ---------- */
 function drawZip(g){
   const {n,nums}=g.p,b=$('board');
-  b.innerHTML='<div class="board zp" id="grid" style="grid-template-columns:repeat('+n+',1fr)">'+
+  b.innerHTML='<div class="board zp" id="grid" style="grid-template-columns:repeat('+n+',minmax(0,1fr));grid-template-rows:repeat('+n+',minmax(0,1fr))">'+
     [...Array(n*n).keys()].map(i=>'<div class="cell" data-i="'+i+'">'+(nums[i]?'<span class="num">'+nums[i]+'</span>':'')+'</div>').join('')+
     '<svg class="line" viewBox="0 0 '+n+' '+n+'" preserveAspectRatio="none"><polyline id="zl" fill="none" stroke="var(--acc)" stroke-width=".34" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/><circle id="zc" r=".22" fill="var(--acc)"/></svg></div>';
   bindZip(g);paintZip(g);
